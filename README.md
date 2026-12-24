@@ -1,80 +1,81 @@
-# LiveKit Agent — Production Login (v1)
+# Vocari — Voice + Chat Assistant (LiveKit Project)
 
-Custom email + password and Google login for the Vocari voice agent, built with Next.js (App Router) and Postgres. No managed auth vendor: hashing, sessions, tokens, rate limiting, and OAuth all live in this repo.
+One project, two services: a production login system (Next.js) and a streaming
+AI chatbot (FastAPI). Both run on this laptop and share one Postgres-backed
+login session. Build order: chatbot → RAG → voice agent.
 
-## Features
+## Structure
 
-- Email + password signup with Terms/Privacy consent (server-enforced)
-- Email verification via single-use expiring link (SMTP) — required before login
-- Login with generic errors, timing-safe dummy hash, and progressive lockout
-- Forgot / reset password via single-use expiring link; reset logs out all sessions
-- Continue with Google (OAuth authorization-code flow with PKCE + state)
-- Opaque rotating sessions in Postgres, `HttpOnly + Secure + SameSite=Lax` cookie
-- Postgres-backed rate limits on all auth routes; audit log for security events
-- Unit tests (vitest) for validation, hashing, tokens, and lockout
-
-## Stack
-
-Next.js 15 (App Router) · React 19 · TypeScript · Postgres 16 · Argon2id · Nodemailer SMTP · Zod · Vitest
-
-## Prerequisites
-
-- Node 20+ (`node -v`) and npm
-- Postgres 16+ installed locally and running
-- An SMTP sender for dev mail (e.g. Gmail + app password) and a Mailinator inbox to receive
-- (Optional, for Google login) a Google Cloud OAuth client with redirect URI `http://localhost:3000/api/auth/google/callback`
-
-## Quickstart
-
-```bash
-# 1. Postgres role + database (once):
-psql -U postgres -c "CREATE USER app WITH PASSWORD 'app_dev_password';"
-psql -U postgres -c "CREATE DATABASE livekit_login OWNER app;"
-
-# 2. Env (in this folder):
-cp .env.example .env.local   # then set DATABASE_URL, SMTP_USER, SMTP_PASS, Google keys
-
-# 3. Install, migrate, run:
-npm install
-npm run db:migrate           # creates users/sessions/tokens/oauth/audit/rate-limit tables
-npm run dev                  # open http://localhost:3000/signup with a xxx@mailinator.com address
+```
+LiveKit/
+  README.md        <- this file (the only README)
+  dev.py           <- one command to run everything (see below)
+  login/           <- Next.js login app (signup, verify, login, OAuth, sessions)
+  chatbot/         <- FastAPI chatbot (REST + WebSocket streaming + basic UI)
+  docs/            <- decisions, stack, build rules (start with instructions.md)
 ```
 
-## Scripts
+| Service | Folder | URL |
+|---|---|---|
+| Login | `login/` | http://localhost:3000 |
+| Chatbot | `chatbot/backend/` | http://localhost:8000 |
 
-- `npm run dev` — local dev server
-- `npm run build` / `npm run start` — production build and serve
-- `npm run test` — unit tests (vitest)
-- `npm run typecheck` — TypeScript check (`tsc --noEmit`)
-- `npm run db:migrate` — apply SQL migrations in `migrations/`
+Always use `localhost` (not `127.0.0.1`) so both apps share the login cookie.
+After any sign-in flow (login, Google, reset → login), you land on the chatbot.
 
-## Layout
+## Run everything (one command)
 
-- `app/` — pages (`login`, `signup`, `verify`, `forgot-password`, `reset-password`) and `app/api/auth/*` routes
-- `lib/` — server-only helpers: db pool, passwords (Argon2id), sessions, tokens, rate limit, mailer, validation, Google OAuth, audit, request
-- `migrations/` — versioned SQL schema, applied in order via `schema_migrations`
-- `scripts/migrate.mjs` — minimal migration runner (no extra deps, reads `.env.local` then `.env`)
-- `tests/` — vitest unit tests
-- `.github/workflows/ci.yml` — CI: install, test, typecheck, build
+From this folder (needs Python 3.10+ and Node 20+):
 
-## Environment
-
-All vars are documented in `.env.example`. Required: `DATABASE_URL`, `APP_URL`, SMTP settings for any mail flow, `GOOGLE_CLIENT_ID` + `GOOGLE_CLIENT_SECRET` for Google login. Optional: `PASSWORD_PEPPER` (server-side pepper), `SESSION_COOKIE_NAME` (default `session`).
-
-## Security notes
-
-- Passwords: Argon2id (+ optional server pepper from `PASSWORD_PEPPER`), never logged; dummy hash on unknown emails to block enumeration
-- Sessions: opaque 32-byte tokens, only SHA-256 hashes stored, 30-day TTL with rotation, `HttpOnly + Secure (prod) + SameSite=Lax`
-- Tokens: verify (60 min) and reset (30 min) links are single-use with atomic burn
-- Rate limits + progressive lockout (30s at 5 fails, 5 min at 7, 30 min at 10); generic auth errors throughout
-- Baseline security headers in `next.config.mjs` (HSTS in production); consent + MFA columns reserved in schema for post-v1 TOTP
-
-## Testing
-
-```bash
-npm test        # unit tests
-npm run typecheck
-npm run build   # production build check
+```
+py dev.py
 ```
 
-Signup → verify → login → forgot → reset → Google flows were all verified manually against local Postgres + Gmail SMTP + Mailinator before this PR.
+First run also installs both apps' dependencies and checks env files; later
+runs just boot. It starts login, waits for it, then starts the chatbot, shows
+both logs tagged `[login]` / `[chatbot]`, and Ctrl+C stops both. Open
+http://localhost:8000 → sign in with your login-app account → chat.
+
+Prerequisites (one-time): local Postgres 16+ with role + DB
+(`CREATE USER app ...; CREATE DATABASE livekit_login OWNER app;`),
+`login/.env.local` filled (copy from `.env.example`, including
+`NEXT_PUBLIC_POST_LOGIN_URL=http://localhost:8000`), chatbot `.env` filled
+(copy `chatbot/backend/env.example.txt` to `.env`): set both API keys AND
+`VOCARI_LOGIN_DATABASE_URL` — copy `DATABASE_URL` verbatim from
+`login/.env.local` (any `postgres://` scheme works, converted automatically).
+
+## Run separately (optional)
+
+Login, from `login/`: `npm install` → `npm run db:migrate` → `npm run dev`.
+Chatbot, from `chatbot/backend/`: venv → `pip install -r requirements.txt` →
+`python -m uvicorn app.main:app --host 127.0.0.1 --port 8000`.
+
+Checks: `npm test` + `npm run typecheck` + `npm run build` (login),
+`python -m pytest` — 21 tests (chatbot).
+
+## How they connect
+
+- The chatbot shows its own sign-in screen and proxies email+password to the
+  login app server-side, then mirrors the login session cookie on its own host.
+- Auth side-flows (signup, forgot/reset, Google) run on the login app; after
+  completion the login app redirects to `NEXT_PUBLIC_POST_LOGIN_URL` (chatbot).
+- Chat requests validate that cookie against the shared login Postgres
+  (`sha256(secret)` → `sessions.refresh_hash`, not revoked, not expired).
+- Point `VOCARI_LOGIN_DATABASE_URL` (chatbot `.env`) at the same Postgres URL
+  the login app uses (`DATABASE_URL` in `login/.env.local`).
+- The chatbot never writes to the login database; the login app owns that schema.
+
+## Key facts
+
+- Chatbot streams Groq first, falls back to Gemini mid-turn; Gemini also writes
+  rolling conversation summaries (sliding window + summary memory).
+- Safety: per-account chat isolation, 4000-char input cap, prompt-injection
+  screen, PII redaction in logs, 30 msgs/min per-user limit.
+- Login: Argon2id passwords, opaque rotating sessions (30-day TTL), single-use
+  verify/reset links, Google OAuth, Postgres rate limits, audit log.
+- Decisions, stack, personas, and build rules: `docs/instructions.md`.
+
+## Before real deployment
+
+Tighten chatbot CORS · vendor `marked`/`dompurify` instead of CDN · Postgres for both
+chatbot DB URLs · HTTPS so cookies are Secure · Redis rate limits for replicas.

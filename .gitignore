@@ -38,3 +38,16 @@ pgdata/
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Chatbot runtime logs (created automatically, never commit)
+chatbot/backend/logs/
+chatbot/backend/*.db
+chatbot/backend/.env

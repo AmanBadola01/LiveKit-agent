@@ -1,0 +1,11 @@
+# Single front door for local dev and tunnels: chatbot at /, login app under /auth.
+# Run from this folder:  caddy run   (dev.py starts it automatically).
+:8080 {
+    @login path /auth /auth/*
+    handle @login {
+        reverse_proxy localhost:3000
+    }
+    handle {
+        reverse_proxy localhost:8000
+    }
+}
