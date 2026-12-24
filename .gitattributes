@@ -1,0 +1,9 @@
+# Normalize line endings to LF on commit (Windows checkouts stay working).
+* text=auto eol=lf
+*.sql text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.md text eol=lf
