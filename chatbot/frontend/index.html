@@ -3,59 +3,55 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vocari — Basic Chat</title>
+  <title>Vocari Chat</title>
   <link rel="stylesheet" href="/styles.css" />
-  <link rel="icon" href="data:," />
 </head>
 <body>
-  <div id="loginView" class="login-wrap hidden">
-    <div class="login-card">
-      <h2>Sign in to Vocari</h2>
-      <form id="loginForm">
-        <label for="email">Email</label>
-        <input id="email" type="email" autocomplete="email" required />
-        <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" required />
-        <div id="loginError" class="login-error"></div>
-        <button type="submit" id="loginBtn">Sign in</button>
+  <video class="bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/130837c4-0244-4f37-9c61-8d801d93fd29.jpg" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_104303_0c6d60b2-9353-408e-9449-585108a22fb5.mp4"></video>
+  <div class="bg-veil" aria-hidden="true"></div>
+  <header>
+    <strong>Vocari Chat</strong>
+    <span id="userLine"></span>
+    <a id="voiceLink" class="btn" href="/voice.html">Voice</a>
+    <button id="logoutBtn" hidden>Sign out</button>
+  </header>
+
+  <div id="layout" hidden>
+    <aside id="side">
+      <button id="newChatBtn">+ New chat</button>
+      <ul id="chatList"></ul>
+    </aside>
+    <main id="chatPanel">
+      <div id="docArea"></div>
+      <ol id="messages"></ol>
+      <div id="emptyHint" hidden>Attach a PDF with the paperclip, or just start chatting.</div>
+      <div id="typingRow" hidden><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
+      <form id="composer">
+        <button type="button" id="attachBtn" title="Attach a PDF">Attach</button>
+        <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden />
+        <textarea id="box" rows="2" maxlength="4000" placeholder="Message Vocari..."></textarea>
+        <button id="sendBtn" type="submit">Send</button>
+        <button id="stopBtn" type="button" hidden>Stop</button>
       </form>
-      <a id="googleLink" class="btn" href="#">Continue with Google</a>
-      <div class="login-links">
-        <a id="signupLink" href="#">Create account</a>
-        <a id="forgotLink" href="#">Forgot password?</a>
-      </div>
-    </div>
+      <p id="chatMsg" role="alert"></p>
+    </main>
   </div>
 
-  <div id="appView" class="hidden">
-    <header class="topbar">
-      <strong>Vocari</strong> <span class="muted">basic chat</span>
-      <span class="spacer"></span>
-      <span id="userEmail" class="usermail"></span>
-      <span id="status" class="status offline">disconnected</span>
-      <button id="logoutBtn">Log out</button>
-    </header>
-
-    <div class="layout">
-      <aside class="sidebar">
-        <button id="newChatBtn">+ New chat</button>
-        <ul id="chatList"></ul>
-      </aside>
-
-      <main class="chat">
-        <div id="messages" class="messages"></div>
-        <div id="typing" class="typing hidden"><span></span><span></span><span></span></div>
-        <form id="composer" class="composer">
-          <textarea id="input" rows="2" placeholder="Type a message, Enter to send"></textarea>
-          <button type="submit" id="sendBtn">Send</button>
-          <button type="button" id="stopBtn" disabled>Stop</button>
-        </form>
-      </main>
-    </div>
-  </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
   <script src="/app.js"></script>
+  <script>
+  // Pause the backdrop when the OS asks for reduced motion (CSS can't reach video).
+  (function () {
+    var v = document.querySelector("video.bg-video");
+    var q = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!v || !q) return;
+    function sync() {
+      if (q.matches) { v.pause(); }
+      else { var p = v.play(); if (p) p.catch(function () {}); }
+    }
+    sync();
+    if (q.addEventListener) q.addEventListener("change", sync);
+    else q.addListener(sync);
+  })();
+  </script>
 </body>
 </html>

@@ -1,0 +1,221 @@
+/* Shared auth card: dark glass over the video backdrop, gold actions.
+   Single source for login, signup and forgot-password visuals. */
+.center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 24px 16px;
+}
+.card {
+  width: 100%;
+  max-width: 400px;
+  background: rgba(13, 20, 36, 0.55);
+  -webkit-backdrop-filter: blur(20px) saturate(1.2);
+  backdrop-filter: blur(20px) saturate(1.2);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 18px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  padding: 32px 28px;
+  color: #ffffff;
+}
+.title {
+  margin: 0 0 6px;
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  color: #ffffff;
+}
+.subtitle {
+  margin: 0 0 4px;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: #9aa1b2;
+}
+.label {
+  display: block;
+  margin: 18px 0 8px;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #c7cdd8;
+}
+.input {
+  width: 100%;
+  padding: 13px 14px;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-family: inherit;
+}
+.input::placeholder {
+  color: #6b7280;
+}
+.input:focus {
+  outline: none;
+  border-color: #f5c518;
+  box-shadow: 0 0 0 3px rgba(245, 197, 24, 0.22);
+}
+.checkRow {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 14px;
+  font-size: 0.85rem;
+  color: #aeb4c0;
+}
+.checkRow input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  flex: none;
+  background: rgba(0, 0, 0, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.checkRow input[type="checkbox"]:checked {
+  background-color: #f5c518;
+  border-color: #f5c518;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l3 3 5-6' fill='none' stroke='%23231a02' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-position: center;
+  background-repeat: no-repeat;
+}
+.checkRow input[type="checkbox"]:focus-visible {
+  outline: 2px solid #ffd35c;
+  outline-offset: 2px;
+}
+.checkRow label {
+  margin: 0;
+  cursor: pointer;
+}
+.error {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  color: #fda29b;
+  background: rgba(180, 35, 18, 0.28);
+  border: 1px solid rgba(253, 162, 155, 0.35);
+  border-radius: 10px;
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+.success {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  color: #a6f4c5;
+  background: rgba(6, 95, 70, 0.3);
+  border: 1px solid rgba(166, 244, 197, 0.3);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+.primary {
+  width: 100%;
+  margin-top: 20px;
+  padding: 13px 16px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #ffd35c 0%, #f2b41d 100%);
+  color: #231a02;
+  font-size: 1rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+}
+.primary:hover {
+  filter: brightness(1.05);
+}
+.primary:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  filter: none;
+}
+.primary:focus-visible {
+  outline: 2px solid #ffd35c;
+  outline-offset: 2px;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 2px;
+  color: #8b93a3;
+  font-size: 0.85rem;
+}
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.18);
+}
+.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 12px 16px;
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+.google:hover {
+  background: rgba(0, 0, 0, 0.5);
+}
+.google:focus-visible {
+  outline: 2px solid #ffd35c;
+  outline-offset: 2px;
+}
+.glogo {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.links {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 18px;
+  font-size: 0.88rem;
+}
+.goldLink {
+  color: #f2c14e;
+  text-decoration: none;
+}
+.goldLink:hover {
+  text-decoration: underline;
+}
+.goldLink:focus-visible {
+  outline: 2px solid #ffd35c;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.gold {
+  color: #f2c14e;
+}
+.muted {
+  margin: 18px 0 0;
+  color: #9aa1b2;
+  font-size: 0.88rem;
+}
+.plain {
+  margin: 18px 0 0;
+  font-size: 0.88rem;
+}
+@media (max-width: 400px) {
+  .center {
+    padding: 16px 12px;
+  }
+  .card {
+    padding: 28px 22px;
+  }
+}

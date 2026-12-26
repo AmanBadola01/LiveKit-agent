@@ -1,5 +1,6 @@
 // Google OAuth: authorization URL builder plus code exchange and profile fetch via plain fetch.
 import { createHash } from "node:crypto";
+import { absoluteAppUrl } from "@/lib/paths";
 
 const GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
@@ -12,7 +13,7 @@ export type GoogleProfile = { sub: string; email: string; name?: string; email_v
 function googleConfig(): { clientId: string; clientSecret: string; redirectUri: string } {
   const clientId = process.env.GOOGLE_CLIENT_ID || "";
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET || "";
-  const redirectUri = `${process.env.APP_URL || "http://localhost:3000"}/api/auth/google/callback`;
+  const redirectUri = absoluteAppUrl("/api/auth/google/callback");
   if (!clientId || !clientSecret) throw new Error("Google OAuth is not configured");
   return { clientId, clientSecret, redirectUri };
 }

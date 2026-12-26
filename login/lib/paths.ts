@@ -12,3 +12,24 @@ export function stripAuthBase(path: string): string {
   if (path.startsWith(`${AUTH_BASE}/`)) return path.slice(AUTH_BASE.length);
   return path;
 }
+
+// publicOrigin is the site origin (scheme + host) from APP_URL, without a trailing /auth segment.
+export function publicOrigin(): string {
+  const raw = (process.env.APP_URL || "http://localhost:3000").replace(/\/$/, "");
+  if (raw.endsWith(AUTH_BASE)) return raw.slice(0, -AUTH_BASE.length);
+  return raw;
+}
+
+// publicAppBase is the absolute URL prefix for login pages and OAuth callbacks (/auth/...).
+export function publicAppBase(): string {
+  return `${publicOrigin()}${AUTH_BASE}`;
+}
+
+// absoluteAppUrl joins origin + basePath + route (OAuth redirect URIs, email links).
+export function absoluteAppUrl(route: string): string {
+  const path = route.startsWith("/") ? route : `/${route}`;
+  if (path === AUTH_BASE || path.startsWith(`${AUTH_BASE}/`)) {
+    return `${publicOrigin()}${path}`;
+  }
+  return `${publicOrigin()}${apiUrl(path)}`;
+}

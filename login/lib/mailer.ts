@@ -1,6 +1,7 @@
 // Outgoing mail: verify and reset links via any SMTP server (Mailpit locally).
 import nodemailer from "nodemailer";
 import type { Transporter } from "nodemailer";
+import { absoluteAppUrl } from "@/lib/paths";
 
 let mailer: Transporter | null = null;
 
@@ -16,11 +17,6 @@ function getMailer(): Transporter {
   return mailer;
 }
 
-// appUrl returns the public base URL used inside email links.
-function appUrl(): string {
-  return process.env.APP_URL || "http://localhost:3000";
-}
-
 // sendMail delivers one message from the app's sender address.
 async function sendMail(to: string, subject: string, text: string): Promise<void> {
   await getMailer().sendMail({ from: process.env.EMAIL_FROM || "no-reply@example.com", to, subject, text });
@@ -31,7 +27,7 @@ export async function sendVerifyMail(to: string, token: string): Promise<void> {
   await sendMail(
     to,
     "Verify your email",
-    `Welcome! Confirm your email within 60 minutes:\n\n${appUrl()}/verify?token=${token}\n\nIf you didn't sign up, ignore this mail.`
+    `Welcome! Confirm your email within 60 minutes:\n\n${absoluteAppUrl("/verify")}?token=${token}\n\nIf you didn't sign up, ignore this mail.`
   );
 }
 
@@ -40,6 +36,6 @@ export async function sendResetMail(to: string, token: string): Promise<void> {
   await sendMail(
     to,
     "Reset your password",
-    `Reset your password within 30 minutes:\n\n${appUrl()}/reset-password?token=${token}\n\nIf you didn't ask for this, ignore this mail.`
+    `Reset your password within 30 minutes:\n\n${absoluteAppUrl("/reset-password")}?token=${token}\n\nIf you didn't ask for this, ignore this mail.`
   );
 }

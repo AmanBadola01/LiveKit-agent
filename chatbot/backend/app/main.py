@@ -1,8 +1,9 @@
 """Vocari chatbot API: REST for chats/history, WebSocket for fast streaming.
 
-Auth is same-origin: the browser logs in here (POST /api/auth/login, proxied
-to the login app), keeps a host cookie, and GET /api/auth/me reports who is
-signed in. WebSocket protocol (client -> server):
+Auth: the browser signs in on the login Next.js app (/auth/login). The
+session cookie is shared on localhost across ports; GET /api/auth/me here
+validates it against the login DB. POST /api/auth/login remains as a server
+proxy for API clients and tests. WebSocket protocol (client -> server):
   {"type": "message", "chat_id": "<optional>", "text": "..."}
   {"type": "stop"}  cancels the in-flight reply
   {"type": "ping"}

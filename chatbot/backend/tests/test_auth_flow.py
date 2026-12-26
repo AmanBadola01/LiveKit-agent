@@ -15,7 +15,7 @@ def test_login_success_sets_host_cookie(client, monkeypatch):
 
     def handle(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        assert request.url.path == "/api/auth/login"
+        assert request.url.path == "/auth/api/auth/login"
         return httpx.Response(
             200,
             json={"ok": True},

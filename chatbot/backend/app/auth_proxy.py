@@ -13,6 +13,15 @@ log = logging.getLogger(__name__)
 
 SESSION_MAX_AGE = 30 * 24 * 3600
 
+# Login Next.js app uses basePath /auth (see login/next.config.mjs).
+LOGIN_AUTH_PREFIX = "/auth"
+
+
+def login_app_api_url(login_app_url: str, route: str) -> str:
+    base = login_app_url.rstrip("/")
+    path = route if route.startswith("/") else f"/{route}"
+    return f"{base}{LOGIN_AUTH_PREFIX}{path}"
+
 
 def _forward_headers(request) -> dict:
     headers: dict = {}
@@ -41,7 +50,7 @@ async def proxy_login(request, payload: dict, settings, http: httpx.AsyncClient)
     """Returns (status_code, body, session_secret_or_None)."""
     try:
         resp = await http.post(
-            f"{settings.login_app_url}/api/auth/login",
+            login_app_api_url(settings.login_app_url, "/api/auth/login"),
             json=payload,
             headers=_forward_headers(request),
         )
@@ -71,6 +80,8 @@ async def proxy_logout(request, settings, http: httpx.AsyncClient) -> None:
     if secret:
         headers["Cookie"] = f"{settings.session_cookie_name}={secret}"
     try:
-        await http.post(f"{settings.login_app_url}/api/auth/logout", headers=headers)
+        await http.post(
+            login_app_api_url(settings.login_app_url, "/api/auth/logout"), headers=headers
+        )
     except httpx.RequestError as exc:
         log.warning("Logout proxy failed (local cookie still cleared): %s", exc)

@@ -7,15 +7,11 @@ import { createSession } from "@/lib/session";
 import { logAudit } from "@/lib/audit";
 import { clientIp, deviceLabel } from "@/lib/request";
 import { landingRedirect } from "@/lib/landing";
-
-// appBase returns the app URL used for post-login redirects.
-function appBase(): string {
-  return process.env.APP_URL || "http://localhost:3000";
-}
+import { publicAppBase } from "@/lib/paths";
 
 // fail sends the user back to login with a generic Google error flag.
 function fail(): NextResponse {
-  return NextResponse.redirect(`${appBase()}/login?error=google`);
+  return NextResponse.redirect(`${publicAppBase()}/login?error=google`);
 }
 
 // GET finishes Google sign-in and lands the user in the app.
@@ -43,7 +39,7 @@ export async function GET(req: Request) {
   }
   if (!profile.email_verified) {
     await logAudit("google_unverified", null, ip, agent);
-    return NextResponse.redirect(`${appBase()}/login?error=google_unverified`);
+    return NextResponse.redirect(`${publicAppBase()}/login?error=google_unverified`);
   }
 
   const pool = getPool();
