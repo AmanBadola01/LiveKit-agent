@@ -1,5 +1,12 @@
-/* Vocari chat client: login -> REST chats/history -> WebSocket streaming. */
+/* Vocari chat: Next.js auth UI, REST + WebSocket streaming, reference mockup DOM. */
 "use strict";
+
+const ICON_CHAT =
+  '<svg class="chat-item-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-1.1 4.2 8.5 8.5 0 0 1-7.4 4.3 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.6A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 11.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>';
+const ICON_TRASH =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>';
+const ICON_AVATAR =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10v4"/><path d="M8 8v8"/><path d="M12 5v14"/><path d="M16 9v6"/><path d="M20 11v2"/></svg>';
 
 const els = {
   userLine: document.getElementById("userLine"),
@@ -18,6 +25,8 @@ const els = {
   sendBtn: document.getElementById("sendBtn"),
   stopBtn: document.getElementById("stopBtn"),
   chatMsg: document.getElementById("chatMsg"),
+  speakerBtn: document.getElementById("speakerBtn"),
+  speakLine: document.getElementById("speakLine"),
 };
 
 const state = {
@@ -28,7 +37,126 @@ const state = {
   loginAppUrl: "",
   doc: null,
   pollTimer: null,
+  speakerOn: true,
+  ttsQueue: [],
+  ttsPlaying: false,
+  ttsAudio: null,
+  ttsOrder: 0,
+  ttsWarnedOnce: false,
 };
+
+const SPEAKER_KEY = "vocari_speaker_on";
+
+function normalizeLoginAppBase(url) {
+  const fallback = "http://localhost:3000";
+  let raw = (url || fallback).trim() || fallback;
+  try {
+    const u = new URL(raw);
+    let path = u.pathname.replace(/\/$/, "") || "";
+    while (path.includes("/auth/auth")) path = path.replace("/auth/auth", "/auth");
+    if (path.endsWith("/login")) path = path.slice(0, -"/login".length);
+    if (!path.endsWith("/auth")) path = path ? `${path}/auth` : "/auth";
+    u.pathname = path;
+    return u.toString().replace(/\/$/, "");
+  } catch {
+    return "http://localhost:3000/auth";
+  }
+}
+
+function loginAppHref(subpath) {
+  const suffix = subpath.startsWith("/") ? subpath : `/${subpath}`;
+  return `${normalizeLoginAppBase(state.loginAppUrl)}${suffix}`;
+}
+
+function loadSpeakerPref() {
+  try {
+    const v = sessionStorage.getItem(SPEAKER_KEY);
+    if (v === "0") state.speakerOn = false;
+  } catch { /* ignore */ }
+  syncSpeakerUi();
+}
+
+function syncSpeakerUi() {
+  if (!els.speakerBtn) return;
+  els.speakerBtn.setAttribute("aria-pressed", state.speakerOn ? "true" : "false");
+  els.speakerBtn.textContent = state.speakerOn ? "Speaker on" : "Speaker off";
+}
+
+function clearSpeechQueue() {
+  state.ttsQueue = [];
+  state.ttsPlaying = false;
+  if (state.ttsAudio) {
+    try { state.ttsAudio.pause(); } catch { /* ignore */ }
+    state.ttsAudio = null;
+  }
+  if (els.speakLine) els.speakLine.hidden = true;
+  document.querySelectorAll("#messages li.speaking").forEach((el) => el.classList.remove("speaking"));
+}
+
+async function fetchTtsWav(sentenceId, text) {
+  const resp = await fetch("/api/chat/tts", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ sentence_id: sentenceId, text }),
+  });
+  if (resp.status === 401) {
+    redirectToLogin();
+    throw new Error("Signed out");
+  }
+  if (!resp.ok) {
+    if (!state.ttsWarnedOnce && (resp.status === 503 || resp.status === 502)) {
+      state.ttsWarnedOnce = true;
+      console.info("Chat speech skipped (TTS not available or misconfigured). Text chat unchanged.");
+    }
+    return null;
+  }
+  return resp.blob();
+}
+
+function playNextTts() {
+  if (!state.speakerOn || state.ttsPlaying) return;
+  const next = state.ttsQueue.shift();
+  if (!next) {
+    if (els.speakLine) els.speakLine.hidden = true;
+    return;
+  }
+  state.ttsPlaying = true;
+  if (els.speakLine) {
+    els.speakLine.hidden = false;
+    els.speakLine.textContent = next.text;
+  }
+  if (state.streamEl) state.streamEl.classList.add("speaking");
+  const url = URL.createObjectURL(next.blob);
+  const audio = new Audio(url);
+  state.ttsAudio = audio;
+  const finish = () => {
+    URL.revokeObjectURL(url);
+    state.ttsAudio = null;
+    state.ttsPlaying = false;
+    if (state.streamEl) state.streamEl.classList.remove("speaking");
+    playNextTts();
+  };
+  audio.onended = finish;
+  audio.onerror = finish;
+  const p = audio.play();
+  if (p) p.catch(() => { state.ttsPlaying = false; playNextTts(); });
+}
+
+function enqueueSentence(msg) {
+  if (!state.speakerOn || !msg.text) return;
+  const order = ++state.ttsOrder;
+  const id = msg.id || `s${order}`;
+  fetchTtsWav(id, msg.text)
+    .then((blob) => {
+      if (!blob) return;
+      state.ttsQueue.push({ blob, text: msg.text, order });
+      state.ttsQueue.sort((a, b) => a.order - b.order);
+      playNextTts();
+    })
+    .catch(() => {});
+}
+
 
 async function api(path, opts = {}) {
   const resp = await fetch(path, {
@@ -56,7 +184,6 @@ function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-/* Minimal Markdown: code blocks, inline code, bold, italic, links, lists. */
 function renderMarkdown(src) {
   const code = [];
   const NUL = String.fromCharCode(0);
@@ -82,18 +209,49 @@ function updateEmptyHint() {
   els.emptyHint.hidden = els.messages.children.length > 0 || state.streaming;
 }
 
+function setMessageMeta(li, model, extra) {
+  if (!li._meta) return;
+  if (!model) {
+    li._meta.hidden = true;
+    return;
+  }
+  li._meta.hidden = false;
+  li._meta.textContent = extra ? `${model}${extra}` : model;
+}
+
 function addBubble(role, text, model) {
   const li = document.createElement("li");
-  li.className = role;
-  li.innerHTML = renderMarkdown(text);
-  if (model) {
-    const tag = document.createElement("small");
-    tag.className = "model";
-    tag.textContent = ` · ${model}`;
-    li.appendChild(tag);
+  li.className = `msg-item ${role}`;
+
+  if (role === "assistant") {
+    const avatar = document.createElement("div");
+    avatar.className = "msg-avatar";
+    avatar.innerHTML = ICON_AVATAR;
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble assistant";
+    const body = document.createElement("div");
+    body.className = "msg-body";
+    body.innerHTML = renderMarkdown(text);
+    const meta = document.createElement("div");
+    meta.className = "msg-meta";
+    meta.hidden = !model;
+    if (model) meta.textContent = model;
+    bubble.append(body, meta);
+    li.append(avatar, bubble);
+    li._body = body;
+    li._meta = meta;
+    li._scroll = bubble;
+  } else {
+    const bubble = document.createElement("div");
+    bubble.className = "msg-bubble user";
+    bubble.innerHTML = renderMarkdown(text);
+    li.appendChild(bubble);
+    li._body = bubble;
+    li._scroll = bubble;
   }
+
   els.messages.appendChild(li);
-  li.scrollIntoView({ block: "end" });
+  li._scroll.scrollIntoView({ block: "end", behavior: "smooth" });
   updateEmptyHint();
   return li;
 }
@@ -105,8 +263,6 @@ function setBusy(streaming) {
   els.sendBtn.disabled = streaming;
   updateEmptyHint();
 }
-
-/* ---------- document attach / progress / chip ---------- */
 
 const STAGE_TEXT = {
   uploading: "Uploading",
@@ -139,12 +295,13 @@ function renderDoc() {
   if (doc.status === "ready") {
     const chip = document.createElement("div");
     chip.className = "doc-chip";
-    const pages = doc.page_count ? ` · ${doc.page_count} pages` : "";
-    const chunks = doc.chunk_count ? ` · ${doc.chunk_count} chunks` : "";
+    const pages = doc.page_count ? ` · ${doc.page_count} page${doc.page_count === 1 ? "" : "s"}` : "";
+    const chunks = doc.chunk_count ? ` · ${doc.chunk_count} chunk${doc.chunk_count === 1 ? "" : "s"}` : "";
     chip.innerHTML = `<span>PDF: ${escapeHtml(doc.filename)}${pages}${chunks}</span>`;
     const remove = document.createElement("button");
     remove.type = "button";
-    remove.textContent = "Remove";
+    remove.setAttribute("aria-label", "Remove PDF");
+    remove.textContent = "×";
     remove.onclick = removeDoc;
     chip.appendChild(remove);
     els.docArea.appendChild(chip);
@@ -156,7 +313,7 @@ function renderDoc() {
     err.innerHTML = `<span>PDF failed: ${escapeHtml(doc.error || "could not process")}</span>`;
     const retry = document.createElement("button");
     retry.type = "button";
-    retry.textContent = "Attach another";
+    retry.textContent = "Try again";
     retry.onclick = () => els.fileInput.click();
     err.appendChild(retry);
     els.docArea.appendChild(err);
@@ -250,25 +407,24 @@ async function removeDoc() {
   renderDoc();
 }
 
-/* ---------- chats ---------- */
-
 async function refreshList() {
   const chats = await api("/api/chats");
   els.chatList.innerHTML = "";
   for (const c of chats) {
     const li = document.createElement("li");
-    li.dataset.id = c.id;
     if (c.id === state.chatId) li.classList.add("active");
     const open = document.createElement("button");
     open.type = "button";
-    open.className = "open";
-    open.textContent = c.title || "New chat";
+    open.className = "chat-item-btn";
+    open.innerHTML = `${ICON_CHAT}<span class="chat-item-title">${escapeHtml(c.title || "New chat")}</span>`;
     open.onclick = () => openChat(c.id);
     const del = document.createElement("button");
     del.type = "button";
-    del.className = "del";
-    del.textContent = "Delete";
-    del.onclick = async () => {
+    del.className = "chat-del";
+    del.setAttribute("aria-label", "Delete chat");
+    del.innerHTML = ICON_TRASH;
+    del.onclick = async (ev) => {
+      ev.stopPropagation();
       await api(`/api/chats/${c.id}`, { method: "DELETE" });
       if (state.chatId === c.id) newChat();
       else refreshList();
@@ -300,8 +456,6 @@ function newChat() {
   updateEmptyHint();
 }
 
-/* ---------- websocket ---------- */
-
 function pageLabel(pages) {
   const nums = [...new Set(pages)].map(Number).filter((n) => !Number.isNaN(n)).sort((a, b) => a - b);
   if (!nums.length) return "";
@@ -320,39 +474,42 @@ function connectWs() {
         state.chatId = msg.chat_id;
         refreshList();
       }
+      clearSpeechQueue();
+      state.ttsOrder = 0;
       state.streamEl = addBubble("assistant", "");
       state.streamEl._md = "";
       setBusy(true);
     } else if (msg.type === "token") {
-      if (!state.streamEl) return;
+      if (!state.streamEl || !state.streamEl._body) return;
       state.streamEl._md += msg.text;
-      state.streamEl.innerHTML = renderMarkdown(state.streamEl._md);
+      state.streamEl._body.innerHTML = renderMarkdown(state.streamEl._md);
+    } else if (msg.type === "sentence") {
+      enqueueSentence(msg);
     } else if (msg.type === "done") {
       if (state.streamEl) {
         if (msg.citations && msg.citations.length) {
           const labels = [...new Set(msg.citations.map((c) => pageLabel(c.pages)).filter(Boolean))];
           if (labels.length) state.streamEl._md += `\n\n*Sources: ${labels.join(", ")}*`;
-          state.streamEl.innerHTML = renderMarkdown(state.streamEl._md);
+          state.streamEl._body.innerHTML = renderMarkdown(state.streamEl._md);
         }
         if (msg.model) {
-          const tag = document.createElement("small");
-          tag.className = "model";
-          tag.textContent = ` · ${msg.model}${msg.route === "rag" ? " · from document" : ""}`;
-          state.streamEl.appendChild(tag);
+          setMessageMeta(state.streamEl, msg.model, msg.route === "rag" ? " · from document" : "");
         }
         if (msg.chat_id) {
           state.chatId = msg.chat_id;
           refreshList();
         }
-        state.streamEl.scrollIntoView({ block: "end" });
+        state.streamEl._scroll?.scrollIntoView({ block: "end" });
         state.streamEl = null;
       }
       setBusy(false);
     } else if (msg.type === "stopped") {
+      clearSpeechQueue();
       if (state.streamEl && !state.streamEl._md) state.streamEl.remove();
       state.streamEl = null;
       setBusy(false);
     } else if (msg.type === "error") {
+      clearSpeechQueue();
       if (state.streamEl && !state.streamEl._md) {
         state.streamEl.remove();
         state.streamEl = null;
@@ -362,6 +519,7 @@ function connectWs() {
     }
   };
   ws.onclose = () => {
+    clearSpeechQueue();
     if (state.streamEl && !state.streamEl._md) {
       state.streamEl.remove();
       state.streamEl = null;
@@ -385,28 +543,21 @@ function sendMessage(text) {
   }
 }
 
-/* ---------- auth (Next.js login app owns sign-in UI) ---------- */
-
-function loginAppPage(path) {
-  const suffix = path.startsWith("/") ? path : `/${path}`;
-  const base = (state.loginAppUrl || "http://localhost:8080/auth").replace(/\/$/, "");
-  if (base.endsWith("/auth")) return `${base}${suffix}`;
-  return `${base}/auth${suffix}`;
-}
-
 function redirectToLogin() {
   if (state.ws) {
     state.ws.close();
     state.ws = null;
   }
   stopPolling();
-  window.location.href = loginAppPage("/login");
+  window.location.href = loginAppHref("/login");
 }
 
 async function showApp(user) {
   els.layout.hidden = false;
-  els.userLine.textContent = user.name ? `${user.name} (${user.email})` : user.email;
+  els.userLine.textContent = user.email || "";
   els.logoutBtn.hidden = false;
+  if (els.speakerBtn) els.speakerBtn.hidden = false;
+  loadSpeakerPref();
   connectWs();
   await refreshList();
   newChat();
@@ -415,7 +566,7 @@ async function showApp(user) {
 async function boot() {
   try {
     const cfg = await fetch("/api/config").then((r) => r.json());
-    state.loginAppUrl = (cfg.loginAppUrl || "").replace(/\/$/, "");
+    state.loginAppUrl = cfg.loginAppUrl || "";
   } catch {
     state.loginAppUrl = "";
   }
@@ -429,11 +580,10 @@ async function boot() {
 
 els.logoutBtn.addEventListener("click", async () => {
   await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-  window.location.href = loginAppPage("/login");
+  window.location.href = loginAppHref("/login");
 });
 
 els.newChatBtn.addEventListener("click", newChat);
-
 els.attachBtn.addEventListener("click", () => els.fileInput.click());
 els.fileInput.addEventListener("change", () => uploadDoc(els.fileInput.files[0]));
 
@@ -453,7 +603,19 @@ els.box.addEventListener("keydown", (e) => {
 });
 
 els.stopBtn.addEventListener("click", () => {
+  clearSpeechQueue();
   if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "stop" }));
 });
+
+if (els.speakerBtn) {
+  els.speakerBtn.addEventListener("click", () => {
+    state.speakerOn = !state.speakerOn;
+    try {
+      sessionStorage.setItem(SPEAKER_KEY, state.speakerOn ? "1" : "0");
+    } catch { /* ignore */ }
+    syncSpeakerUi();
+    if (!state.speakerOn) clearSpeechQueue();
+  });
+}
 
 boot();
