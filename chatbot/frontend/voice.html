@@ -10,13 +10,22 @@
 <body>
   <video class="bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/130837c4-0244-4f37-9c61-8d801d93fd29.jpg" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_104303_0c6d60b2-9353-408e-9449-585108a22fb5.mp4"></video>
   <div class="bg-veil" aria-hidden="true"></div>
-  <header class="topbar">
+
+  <header class="topbar topbar-product">
     <div class="brand">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <strong>Vocari Chat</strong>
+      <a href="/" class="brand-link" aria-label="Vocari Chat home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <strong>Vocari Chat</strong>
+      </a>
     </div>
+    <nav class="site-nav" aria-label="Site">
+      <a class="site-link" href="/">Home</a>
+      <a class="site-link site-link-active" href="/agent.html">Agent</a>
+      <a class="site-link" href="/personas.html">Personas</a>
+      <a class="site-link" href="/about.html">About</a>
+    </nav>
     <nav class="mode-toggle" aria-label="Chat mode">
-      <a class="mode" href="/">
+      <a class="mode" href="/agent.html" id="chatModeLink">
         <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-1.1 4.2 8.5 8.5 0 0 1-7.4 4.3 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.6A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 11.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>
         Chat
       </a>
@@ -34,24 +43,69 @@
     </div>
   </header>
 
-  <main id="voicePanel" class="voice-main" hidden>
-    <p id="voiceStatus">Press Start call and speak.</p>
-    <canvas id="wave" width="480" height="96" aria-label="Microphone level"></canvas>
-    <div class="voice-controls">
-      <button id="startBtn" type="button" class="voice-btn voice-btn-primary">Start call</button>
-      <button id="endBtn" type="button" class="voice-btn" hidden>End call</button>
-      <span id="callTimer" class="voice-timer"></span>
+  <main id="voicePanel" class="voice-shell" hidden>
+    <div class="voice-card">
+      <header class="voice-call-head">
+        <div class="voice-call-titles">
+          <h1 class="voice-call-title">Voice Call with Vocari Agent</h1>
+          <p id="voiceChatLine" class="voice-call-sub">Continuing this chat — voice turns will save to it.</p>
+        </div>
+        <div class="voice-conn-badge" id="connBadge" data-state="idle">
+          <span class="conn-dot" id="connDot" aria-hidden="true"></span>
+          <span id="connLabel">Ready</span>
+          <span id="callTimer" class="conn-timer">00:00</span>
+        </div>
+      </header>
+
+      <div class="voice-viz" aria-hidden="false">
+        <span class="viz-hint viz-hint-left" id="listenHint">Listening…</span>
+        <div class="voice-orb-wrap">
+          <div class="voice-orb" id="voiceOrbDecor">
+            <speaking-orb id="speakingOrb" state="listening" level="0.35" aria-label="Voice assistant visual"></speaking-orb>
+          </div>
+        </div>
+        <span class="viz-hint viz-hint-right" id="speakHint">Vocari speaking…</span>
+      </div>
+
+      <div class="voice-transcript-panel" id="transcriptWrap">
+        <div id="voiceLog" class="voice-transcript-scroll" role="log" aria-live="polite" aria-relevant="additions"></div>
+      </div>
+
+      <p id="voiceStatus" class="sr-only">Press Start call and speak.</p>
+
+      <div class="voice-dock">
+        <div class="voice-dock-inner">
+          <div class="voice-dock-controls">
+            <button type="button" id="muteBtn" class="dock-btn" title="Mute microphone" aria-label="Mute microphone" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4"/><path d="M8 23h8"/></svg>
+            </button>
+            <button type="button" id="startBtn" class="dock-btn dock-btn-start" title="Start call" aria-label="Start call">Start call</button>
+            <button type="button" id="endBtn" class="dock-btn dock-btn-end" title="End call" aria-label="End call" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            </button>
+            <button type="button" id="speakerBtn" class="dock-btn" title="Speaker" aria-label="Speaker volume" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+            </button>
+          </div>
+          <button type="button" id="transcriptToggle" class="live-transcript-pill" aria-pressed="true">
+            <span class="live-dot" aria-hidden="true"></span>
+            Live Transcript
+          </button>
+          <canvas id="wave" class="voice-mic-meter" width="120" height="24" aria-hidden="true"></canvas>
+        </div>
+      </div>
+
+      <p id="voiceMsg" class="chat-error voice-error" role="alert"></p>
     </div>
-    <ol id="voiceLog"></ol>
-    <p id="voiceMsg" class="chat-error" role="alert"></p>
   </main>
 
   <p id="voiceLogin" class="voice-login" hidden>
     Sign in to use voice.
-    <a href="/">Open chat</a> (redirects to sign-in) or <a id="voiceLoginLink" href="/auth/login">open the login page</a>.
+    <a href="/agent.html">Open Agent</a> (redirects to sign-in) or <a id="voiceLoginLink" href="/auth/login">open the login page</a>.
   </p>
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
+  <script src="/speaking-orb.js"></script>
   <script src="/voice.js"></script>
   <script>
   (function () {

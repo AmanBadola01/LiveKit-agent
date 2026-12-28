@@ -209,6 +209,15 @@ function updateEmptyHint() {
   els.emptyHint.hidden = els.messages.children.length > 0 || state.streaming;
 }
 
+function syncVoiceModeLink() {
+  const link =
+    document.getElementById("voiceModeLink") ||
+    document.getElementById("voiceLink") ||
+    document.querySelector('a.mode[href="/voice.html"], a.mode[href^="/voice.html"]');
+  if (!link) return;
+  link.href = state.chatId ? `/voice.html?chat_id=${encodeURIComponent(state.chatId)}` : "/voice.html";
+}
+
 function setMessageMeta(li, model, extra) {
   if (!li._meta) return;
   if (!model) {
@@ -409,6 +418,7 @@ async function removeDoc() {
 
 async function refreshList() {
   const chats = await api("/api/chats");
+  syncVoiceModeLink();
   els.chatList.innerHTML = "";
   for (const c of chats) {
     const li = document.createElement("li");
@@ -560,7 +570,18 @@ async function showApp(user) {
   loadSpeakerPref();
   connectWs();
   await refreshList();
-  newChat();
+  syncVoiceModeLink();
+  const params = new URLSearchParams(window.location.search);
+  const openId = params.get("chat_id");
+  if (openId) {
+    params.delete("chat_id");
+    const qs = params.toString();
+    const clean = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+    window.history.replaceState(null, "", clean);
+    await openChat(openId);
+  } else {
+    newChat();
+  }
 }
 
 async function boot() {

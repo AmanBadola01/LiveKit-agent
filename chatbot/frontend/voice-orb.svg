@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Voice activity">
+  <defs>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#ffd35c" stop-opacity="0.35"/>
+      <stop offset="55%" stop-color="#f2c14e" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#03060c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bars" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="#f2b41d"/>
+      <stop offset="100%" stop-color="#ffd35c"/>
+    </linearGradient>
+  </defs>
+  <circle cx="100" cy="100" r="88" fill="url(#glow)"/>
+  <circle cx="100" cy="100" r="72" fill="none" stroke="rgba(242,193,78,0.25)" stroke-width="1"/>
+  <circle cx="100" cy="100" r="58" fill="rgba(8,12,22,0.55)" stroke="rgba(242,193,78,0.35)" stroke-width="1"/>
+  <g fill="url(#bars)">
+    <rect x="78" y="72" width="6" height="56" rx="3" opacity="0.85"/>
+    <rect x="88" y="58" width="6" height="84" rx="3"/>
+    <rect x="98" y="66" width="6" height="68" rx="3" opacity="0.9"/>
+    <rect x="108" y="54" width="6" height="92" rx="3"/>
+    <rect x="118" y="70" width="6" height="60" rx="3" opacity="0.8"/>
+  </g>
+  <ellipse cx="100" cy="100" rx="95" ry="28" fill="none" stroke="rgba(91,140,255,0.2)" stroke-width="1"/>
+  <ellipse cx="100" cy="100" rx="72" ry="20" fill="none" stroke="rgba(242,193,78,0.18)" stroke-width="1"/>
+</svg>

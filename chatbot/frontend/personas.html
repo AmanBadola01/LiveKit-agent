@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Personas — Vocari Chat</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body class="page-personas">
+  <video class="bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/130837c4-0244-4f37-9c61-8d801d93fd29.jpg" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_104303_0c6d60b2-9353-408e-9449-585108a22fb5.mp4"></video>
+  <div class="bg-veil" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <a href="/" class="brand-link" aria-label="Vocari Chat home">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <strong>Vocari Chat</strong>
+      </a>
+    </div>
+    <nav class="site-nav" aria-label="Site">
+      <a class="site-link" href="/">Home</a>
+      <a class="site-link" href="/agent.html">Agent</a>
+      <a class="site-link site-link-active" href="/personas.html" aria-current="page">Personas</a>
+      <a class="site-link" href="/about.html">About</a>
+    </nav>
+    <div class="topbar-end">
+      <span id="userLine" class="user-email"></span>
+      <button id="logoutBtn" type="button" class="btn-signout" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+        Sign out
+      </button>
+    </div>
+  </header>
+
+  <main class="site-page-main">
+    <h1 class="site-page-title">Personas</h1>
+    <p class="site-page-lead">Personas are coming soon.</p>
+    <p class="site-page-copy">Switch voice tone and expertise instantly — tailored assistants for how you work. When persona picking ships, you&apos;ll choose styles here before you launch the Agent.</p>
+    <p><a class="btn-outline" href="/agent.html">Open Agent</a></p>
+  </main>
+
+  <script src="/auth.js?v=site-1"></script>
+  <script src="/site.js?v=site-1"></script>
+  <script>(function(){var v=document.querySelector("video.bg-video");var q=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)");if(!v||!q)return;function sync(){if(q.matches)v.pause();else{var p=v.play();if(p)p.catch(function(){});}}sync();if(q.addEventListener)q.addEventListener("change",sync);else q.addListener(sync);})();</script>
+</body>
+</html>
