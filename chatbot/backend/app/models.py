@@ -69,6 +69,43 @@ class RateLimit(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
+class Document(Base):
+    """One attached PDF per chat: ingestion state doubles as the progress bar."""
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    chat_id: Mapped[str] = mapped_column(
+        ForeignKey("chats.id", ondelete="CASCADE"), unique=True, index=True
+    )
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    filename: Mapped[str] = mapped_column(String(255))
+    size_bytes: Mapped[int] = mapped_column(Integer, default=0)
+    page_count: Mapped[int] = mapped_column(Integer, default=0)
+    chunk_count: Mapped[int] = mapped_column(Integer, default=0)
+    status: Mapped[str] = mapped_column(String(16), default="processing")  # processing|ready|failed
+    stage: Mapped[str] = mapped_column(String(16), default="uploading")
+    processed_pages: Mapped[int] = mapped_column(Integer, default=0)
+    total_pages: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
+
+
+class VoiceSession(Base):
+    """One finished voice call: transcript + usage for the usage screens."""
+
+    __tablename__ = "voice_sessions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    room: Mapped[str] = mapped_column(String(128))
+    duration_s: Mapped[int] = mapped_column(Integer, default=0)
+    turns_json: Mapped[str] = mapped_column(Text, default="[]")
+    usage_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive, index=True)
+
+
 class LoginBase(DeclarativeBase):
     """Mirror of the login app's users/sessions shape (subset we read)."""
 

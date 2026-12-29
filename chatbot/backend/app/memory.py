@@ -1,6 +1,8 @@
 """Context memory: sliding window of recent messages plus a rolling Gemini
 summary of everything older. Summaries refresh in the background so they
-never slow down the reply stream."""
+never slow down the reply stream. RAG turns use a smaller window plus
+evidence chunks, all fitted under a char budget (oldest history drops first).
+"""
 import logging
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -8,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from . import chats
 from .llm import summarize_text
 from .models import ChatSummary, utcnow_naive
+from .rag.prompts import RAG_SYSTEM, build_rag_user
 from .safety import wrap_user
 
 log = logging.getLogger(__name__)
@@ -30,6 +33,41 @@ async def build_messages(
     for m in history:
         messages.append({"role": m.role, "content": m.content})
     messages.append({"role": "user", "content": wrap_user(new_text)})
+    return messages
+
+
+def _total_chars(messages: list[dict]) -> int:
+    return sum(len(m["content"]) for m in messages)
+
+
+async def build_rag_messages(
+    db: AsyncSession, chat_id: str, new_text: str, chunks: list[dict], settings
+) -> list[dict]:
+    summary = await chats.get_summary(db, chat_id)
+    history = list(reversed(await chats.list_recent(db, chat_id, settings.rag_window_messages)))
+    summary_text = summary.summary if summary and summary.summary else ""
+    chunks = list(chunks)
+
+    def assemble() -> list[dict]:
+        system = f"{settings.persona_system_prompt}\n{GUARD}\n{RAG_SYSTEM}"
+        if summary_text:
+            system += f"\n\nConversation so far (summary):\n{summary_text}"
+        messages = [{"role": "system", "content": system}]
+        for m in reversed(history):
+            messages.append({"role": m.role, "content": m.content})
+        messages.append({"role": "user", "content": build_rag_user(chunks, new_text)})
+        return messages
+
+    messages = assemble()
+    while messages and _total_chars(messages) > settings.max_context_chars and history:
+        history.pop(0)
+        messages = assemble()
+    while messages and _total_chars(messages) > settings.max_context_chars and len(summary_text) > 200:
+        summary_text = summary_text[len(summary_text) // 2 :]
+        messages = assemble()
+    while messages and _total_chars(messages) > settings.max_context_chars and len(chunks) > 1:
+        chunks.pop()
+        messages = assemble()
     return messages
 
 

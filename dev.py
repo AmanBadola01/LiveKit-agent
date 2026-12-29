@@ -7,10 +7,13 @@ proxy (port 8080) joining them: chatbot at /, login under /auth. Use the
 proxy address (http://localhost:8080) in the browser, not the apps' ports.
 First run also creates the chatbot venv, installs the login deps, and
 checks env files. Needs caddy on PATH (winget install CaddyServer.Caddy).
-Ctrl+C stops everything.
+The voice worker (chatbot/voice-agent) starts too when its .env has the
+LIVEKIT_* keys; without them it is skipped with a warning and the rest
+still runs. Ctrl+C stops everything.
 
 Stdlib only, Windows-oriented (uses taskkill to stop process trees).
-Everything runs on localhost so the login cookie is shared across ports.
+The browser sees one host (the Caddy proxy) so the login cookie is shared
+by both apps.
 """
 import os
 import shutil
@@ -23,6 +26,7 @@ import time
 ROOT = os.path.dirname(os.path.abspath(__file__))
 LOGIN_DIR = os.path.join(ROOT, "login")
 CHAT_DIR = os.path.join(ROOT, "chatbot", "backend")
+VOICE_DIR = os.path.join(ROOT, "chatbot", "voice-agent")
 LOGIN_PORT = 3000
 CHAT_PORT = 8000
 PROXY_PORT = 8080
@@ -73,6 +77,32 @@ def read_env_file(path):
     return values
 
 
+def ensure_venv(label, folder, probe_import):
+    """Create the venv on first run; top up deps when requirements grew."""
+    venv_python = os.path.join(folder, ".venv", "Scripts", "python.exe")
+    if not os.path.isfile(venv_python):
+        run_checked([sys.executable, "-m", "venv", ".venv"], folder, f"{label} venv")
+        run_checked(
+            [venv_python, "-m", "pip", "install", "-r", "requirements.txt"],
+            folder,
+            f"{label} deps",
+        )
+    else:
+        probe = subprocess.run(
+            [venv_python, "-c", f"import {probe_import}"],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        if probe.returncode != 0:
+            print(f"{label} venv is missing new deps, installing ...", flush=True)
+            run_checked(
+                [venv_python, "-m", "pip", "install", "-r", "requirements.txt"],
+                folder,
+                f"{label} deps",
+            )
+    return venv_python
+
+
 def preflight():
     if not os.path.isdir(LOGIN_DIR):
         fail(f"login/ folder not found under {ROOT}. Run py dev.py from the LiveKit folder.")
@@ -102,14 +132,7 @@ def preflight():
     if not os.path.isdir(os.path.join(LOGIN_DIR, "node_modules")):
         run_checked(["npm", "install"], LOGIN_DIR, "login deps")
 
-    venv_python = os.path.join(CHAT_DIR, ".venv", "Scripts", "python.exe")
-    if not os.path.isfile(venv_python):
-        run_checked([sys.executable, "-m", "venv", ".venv"], CHAT_DIR, "chatbot venv")
-        run_checked(
-            [venv_python, "-m", "pip", "install", "-r", "requirements.txt"],
-            CHAT_DIR,
-            "chatbot deps",
-        )
+    venv_python = ensure_venv("chatbot", CHAT_DIR, "livekit.api")
 
     chat_env = read_env_file(os.path.join(CHAT_DIR, ".env"))
     if not chat_env.get("VOCARI_GROQ_API_KEY") or not chat_env.get("VOCARI_GEMINI_API_KEY"):
@@ -127,7 +150,30 @@ def preflight():
             "from login/.env.local (any postgres:// scheme works).",
             flush=True,
         )
-    return venv_python
+    login_app_url = chat_env.get("VOCARI_LOGIN_APP_URL", "")
+    if login_app_url.startswith(("https://localhost", "https://127.0.0.1")):
+        print(
+            "WARNING: VOCARI_LOGIN_APP_URL uses https:// for localhost, but local "
+            "Caddy serves plain http. Sign-in and Google will fail until you set it "
+            "to http://localhost:8080/auth.",
+            flush=True,
+        )
+
+    voice_python = None
+    if os.path.isdir(VOICE_DIR):
+        voice_python = ensure_venv("voice", VOICE_DIR, "livekit.agents")
+        voice_env = read_env_file(os.path.join(VOICE_DIR, ".env"))
+        missing = [k for k in ("LIVEKIT_URL", "LIVEKIT_API_KEY", "LIVEKIT_API_SECRET")
+                   if not voice_env.get(k) and not os.environ.get(k)]
+        if missing:
+            print(
+                "WARNING: voice-agent/.env is missing " + ", ".join(missing) + ". "
+                "Voice calls are skipped; chat still works. Copy env.example.txt "
+                "to .env and fill in the LiveKit Cloud keys to enable voice.",
+                flush=True,
+            )
+            voice_python = None
+    return venv_python, voice_python
 
 
 def pump(name, pipe):
@@ -167,8 +213,8 @@ def stop_tree(proc):
 
 
 def main():
-    venv_python = preflight()
-    login_proc, chat_proc, proxy_proc = None, None, None
+    venv_python, voice_python = preflight()
+    login_proc, chat_proc, proxy_proc, voice_proc = None, None, None, None
     try:
         login_proc = start("login", "npm run dev", LOGIN_DIR, use_shell=True)
         wait_for_port("login", LOGIN_PORT, timeout_s=240)
@@ -187,10 +233,22 @@ def main():
             use_shell=False,
         )
         wait_for_port("proxy", PROXY_PORT, timeout_s=30)
+        if voice_python is not None:
+            voice_proc = start(
+                "voice",
+                [voice_python, "agent.py", "dev"],
+                VOICE_DIR,
+                use_shell=False,
+            )
+            time.sleep(5)
+            if voice_proc.poll() is not None:
+                fail(f"voice worker exited (code {voice_proc.returncode}). See [voice] log above.")
+            print("voice worker is up (see the Agent Console link in its log).", flush=True)
         print("", flush=True)
         print(f"  App:     http://localhost:{PROXY_PORT}  (use this address)", flush=True)
         print(f"  Login:   http://localhost:{PROXY_PORT}/auth/login", flush=True)
-        print(f"  Chatbot: http://localhost:{CHAT_PORT}  (sign in, then chat)", flush=True)
+        print(f"  Voice:   http://localhost:{PROXY_PORT}/voice.html", flush=True)
+        print(f"  (Internal ports {LOGIN_PORT}/{CHAT_PORT} are joined by the proxy; always browse via :{PROXY_PORT}.)", flush=True)
         print("  Use localhost (not 127.0.0.1) so the login cookie is shared.", flush=True)
         print("  Ctrl+C stops everything.", flush=True)
         while True:
@@ -200,11 +258,14 @@ def main():
                 fail(f"chatbot exited (code {chat_proc.returncode}). See [chatbot] log above.")
             if proxy_proc.poll() is not None:
                 fail(f"proxy exited (code {proxy_proc.returncode}). See [proxy] log above.")
+            if voice_proc is not None and voice_proc.poll() is not None:
+                fail(f"voice worker exited (code {voice_proc.returncode}). See [voice] log above.")
             time.sleep(1)
     except KeyboardInterrupt:
         print("\nStopping everything ...", flush=True)
     finally:
         stop_tree(proxy_proc)
+        stop_tree(voice_proc)
         stop_tree(chat_proc)
         stop_tree(login_proc)
 

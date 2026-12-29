@@ -27,6 +27,7 @@ const els = {
   chatMsg: document.getElementById("chatMsg"),
   speakerBtn: document.getElementById("speakerBtn"),
   speakLine: document.getElementById("speakLine"),
+  voiceLink: document.getElementById("voiceLink") || document.getElementById("voiceModeLink"),
 };
 
 const state = {
@@ -80,6 +81,31 @@ function syncSpeakerUi() {
   if (!els.speakerBtn) return;
   els.speakerBtn.setAttribute("aria-pressed", state.speakerOn ? "true" : "false");
   els.speakerBtn.textContent = state.speakerOn ? "Speaker on" : "Speaker off";
+}
+
+// Keep the header Voice entry bound to the open chat only (shared chat_id).
+function updateVoiceLink() {
+  const a = els.voiceLink;
+  if (!a) return;
+  const ready = !!state.chatId && !state.streaming;
+  a.href = state.chatId ? `/voice.html?chat_id=${encodeURIComponent(state.chatId)}` : "/voice.html";
+  a.classList.toggle("mode-disabled", !ready);
+  a.setAttribute("aria-disabled", ready ? "false" : "true");
+}
+
+if (typeof document !== "undefined") {
+  const vl = document.getElementById("voiceLink") || document.getElementById("voiceModeLink");
+  if (vl && !vl._vocariGuard) {
+    vl._vocariGuard = true;
+    vl.addEventListener("click", (e) => {
+      if (!state.chatId || state.streaming) {
+        e.preventDefault();
+        els.chatMsg.textContent = !state.chatId
+          ? "Open or create a chat first, then continue in voice."
+          : "Wait for the reply to finish before switching to voice.";
+      }
+    });
+  }
 }
 
 function clearSpeechQueue() {
@@ -209,15 +235,6 @@ function updateEmptyHint() {
   els.emptyHint.hidden = els.messages.children.length > 0 || state.streaming;
 }
 
-function syncVoiceModeLink() {
-  const link =
-    document.getElementById("voiceModeLink") ||
-    document.getElementById("voiceLink") ||
-    document.querySelector('a.mode[href="/voice.html"], a.mode[href^="/voice.html"]');
-  if (!link) return;
-  link.href = state.chatId ? `/voice.html?chat_id=${encodeURIComponent(state.chatId)}` : "/voice.html";
-}
-
 function setMessageMeta(li, model, extra) {
   if (!li._meta) return;
   if (!model) {
@@ -271,6 +288,7 @@ function setBusy(streaming) {
   els.stopBtn.hidden = !streaming;
   els.sendBtn.disabled = streaming;
   updateEmptyHint();
+  updateVoiceLink();
 }
 
 const STAGE_TEXT = {
@@ -418,7 +436,6 @@ async function removeDoc() {
 
 async function refreshList() {
   const chats = await api("/api/chats");
-  syncVoiceModeLink();
   els.chatList.innerHTML = "";
   for (const c of chats) {
     const li = document.createElement("li");
@@ -453,6 +470,12 @@ async function openChat(id) {
   updateEmptyHint();
   refreshList();
   loadDoc(id);
+  updateVoiceLink();
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set("chat_id", id);
+    window.history.replaceState({}, "", u);
+  } catch { /* ignore */ }
 }
 
 function newChat() {
@@ -464,6 +487,12 @@ function newChat() {
   els.chatMsg.textContent = "";
   refreshList();
   updateEmptyHint();
+  updateVoiceLink();
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete("chat_id");
+    window.history.replaceState({}, "", u.pathname + u.search);
+  } catch { /* ignore */ }
 }
 
 function pageLabel(pages) {
@@ -570,18 +599,17 @@ async function showApp(user) {
   loadSpeakerPref();
   connectWs();
   await refreshList();
-  syncVoiceModeLink();
-  const params = new URLSearchParams(window.location.search);
-  const openId = params.get("chat_id");
-  if (openId) {
-    params.delete("chat_id");
-    const qs = params.toString();
-    const clean = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
-    window.history.replaceState(null, "", clean);
-    await openChat(openId);
+  const q = new URLSearchParams(window.location.search).get("chat_id");
+  if (q) {
+    try {
+      await openChat(q);
+    } catch {
+      newChat();
+    }
   } else {
     newChat();
   }
+  updateVoiceLink();
 }
 
 async function boot() {

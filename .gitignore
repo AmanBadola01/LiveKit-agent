@@ -10,14 +10,20 @@ build/
 
 # Env files (never commit real secrets)
 .env
+.env.*
+!.env.example
 .env*.local
 .env.local
+chatbot/backend/.env
+chatbot/voice-agent/.env
+login/.env.local
 
 # Debug logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
+*.log
 
 # OS / editor
 .DS_Store
@@ -26,6 +32,7 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+.cursor/
 
 # Test coverage
 coverage/
@@ -44,10 +51,36 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
+.ruff_cache/
 .venv/
 venv/
+*.egg-info/
+dist/
+*.whl
+
+# Databases and local vector stores (runtime only)
+*.db
+*.sqlite
+*.sqlite3
+*-journal
+*.db-wal
+*.db-shm
+chatbot/backend/login_mirror.db
+chatbot/backend/vectors/
 
 # Chatbot runtime logs (created automatically, never commit)
 chatbot/backend/logs/
-chatbot/backend/*.db
-chatbot/backend/.env
+
+# Local / one-off dev helpers (not part of the product)
+chatbot/frontend/laptop_decode_b64.py
+chatbot/frontend/sync-ui.ps1
+chatbot/frontend/_*.b64
+chatbot/frontend/*.b64
+**/*.b64.part*
+**/bundle.b64
+**/deploy_laptop.py
+chatbot/backend/app/auth2.py
+
+# AgentWorks / uploads (project workspace only)
+.agentworks/
+uploads/

@@ -1,15 +1,18 @@
 """Vocari chatbot API: REST for chats/history, WebSocket for fast streaming.
 
-Auth: the browser signs in on the login Next.js app (/auth/login). The
-session cookie is shared on localhost across ports; GET /api/auth/me here
-validates it against the login DB. POST /api/auth/login remains as a server
-proxy for API clients and tests. WebSocket protocol (client -> server):
+Auth is same-origin: the browser logs in here (POST /api/auth/login, proxied
+to the login app), keeps a host cookie, and GET /api/auth/me reports who is
+signed in. One PDF per chat powers RAG answers; the router opens RAG only for
+document questions. WebSocket protocol (client -> server):
   {"type": "message", "chat_id": "<optional>", "text": "..."}
   {"type": "stop"}  cancels the in-flight reply
   {"type": "ping"}
 Server -> client: typing | token | sentence | done | stopped | error | pong.
 `sentence` events carry stable ids (s1, s2, ...) so Cartesia TTS can plug in
 next phase without touching this loop.
+Voice (LiveKit, see voice_api.py): POST /api/voice/token mints a room token,
+POST /api/voice/dispatch brings the agent in, POST /api/voice/usage takes the
+worker's per-call report, GET /api/voice/sessions lists the user's calls.
 """
 import asyncio
 import logging
@@ -19,19 +22,25 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import Depends, FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
+from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
-from . import chats
+from . import chats, memories
 from .auth import AuthUser, SessionStoreError, authenticate_request
 from .auth_proxy import SESSION_MAX_AGE, proxy_login, proxy_logout
 from .config import settings
 from .db import chat_session, dispose_engines, init_chatbot_db, init_engines, login_session
 from .llm import LLMFullyDown, stream_chat
-from .memory import build_messages, maybe_update_summary
+from .memory import build_messages, build_rag_messages, maybe_update_summary
+from .personas import PERSONAS, list_personas
+from .rag import ingest as rag_ingest
+from .rag import retrieve as rag_retrieve
+from .rag import router as rag_router
+from .rag import store as rag_store
+from .rag.prompts import NOT_FOUND
 from .ratelimit import RateLimited, check_rate_limit
 from .safety import (
     InjectionBlocked,
@@ -40,8 +49,12 @@ from .safety import (
     redact_pii,
     screen_injection,
 )
-from .schemas import ChatCreate, ChatDetail, ChatOut, LoginIn, MessageOut
+from .schemas import ChatCreate, ChatDetail, ChatOut, ChatPersonaUpdate, DocumentOut, LoginIn, MemoryIn, MemoryOut, MessageOut, PersonaOut
 from .turnlog import log_turn
+from .turn_plan import plan_user_turn
+from .chat_tts_routes import router as chat_tts_router
+from .voice_api import router as voice_router
+from .voice_handoff import router as voice_handoff_router
 
 log = logging.getLogger(__name__)
 
@@ -62,8 +75,43 @@ async def lifespan(app: FastAPI):
             exc,
         )
     timeout = httpx.Timeout(connect=5.0, read=60.0, write=10.0, pool=5.0)
+    import asyncio
+    from .db import chat_session
+    from . import memories
+
+    async def _memory_embedding_backfill() -> None:
+        try:
+            from .config import settings as cfg
+
+            async with chat_session() as db:
+                n = await memories.backfill_missing_embeddings(db, cfg)
+            if n:
+                log.info("Backfilled %d user memory embeddings", n)
+        except Exception as exc:
+            log.warning("Memory embedding backfill skipped: %s", exc)
+
+    async def _chat_vector_backfill() -> None:
+        try:
+            from .config import settings as cfg
+            from . import message_vectors
+
+            if not cfg.chat_vectors_enabled:
+                return
+            async with chat_session() as db:
+                n = await message_vectors.backfill_from_messages(db, cfg)
+            if n:
+                log.info("Backfilled %d chat messages into pgvector", n)
+        except Exception as exc:
+            log.warning("Chat vector backfill skipped: %s", exc)
+
+    asyncio.create_task(_memory_embedding_backfill())
+    asyncio.create_task(_chat_vector_backfill())
+
     app.state.http = httpx.AsyncClient(timeout=timeout)
-    yield
+    from livekit.agents import utils as lk_utils
+
+    async with lk_utils.http_context.open():
+        yield
     await app.state.http.aclose()
     await dispose_engines()
 
@@ -74,6 +122,9 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
+app.include_router(voice_router)
+app.include_router(chat_tts_router)
+app.include_router(voice_handoff_router)
 
 
 async def http_user(request: Request) -> AuthUser:
@@ -86,6 +137,11 @@ async def http_user(request: Request) -> AuthUser:
     return user
 
 
+def _persona_of(chat) -> str:
+    # Chat persona for API output (old/blank rows read as general).
+    return getattr(chat, "persona", None) or "general"
+
+
 @app.get("/api/health")
 async def health():
     return {"ok": True}
@@ -94,6 +150,93 @@ async def health():
 @app.get("/api/config")
 async def public_config():
     return {"loginAppUrl": settings.login_app_url}
+
+
+@app.get("/api/personas", response_model=list[PersonaOut])
+async def get_personas(user: AuthUser = Depends(http_user)):
+    del user  # auth gate only; the list itself is static
+    return list_personas()
+
+
+@app.get("/api/memories", response_model=list[MemoryOut])
+async def list_memories(user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        rows = await memories.list_memories(db, user.id)
+        return [
+            MemoryOut(id=r.id, fact=r.fact, source=r.source or "explicit",
+                      created_at=r.created_at)
+            for r in rows
+        ]
+
+
+@app.post("/api/memories", response_model=MemoryOut, status_code=201)
+async def create_memory(body: MemoryIn, user: AuthUser = Depends(http_user)):
+    fact = (body.fact or "").strip()
+    if not fact:
+        raise HTTPException(status_code=400, detail="Empty memory")
+    async with chat_session() as db:
+        row = await memories.add_memory(
+            db, user.id, fact, source="explicit",
+            max_facts=settings.memory_max_facts,
+            max_chars=settings.memory_fact_max_chars,
+        )
+        return MemoryOut(id=row.id, fact=row.fact, source=row.source or "explicit",
+                         created_at=row.created_at)
+
+
+if settings.chat_vectors_debug_api:
+
+    @app.get("/api/debug/chat-vectors/stats")
+    async def debug_chat_vector_stats(user: AuthUser = Depends(http_user)):
+        from . import message_vectors
+
+        async with chat_session() as db:
+            n = await message_vectors.count_user_chunks(db, user.id)
+        return {"user_id": user.id, "chunk_count": n, "enabled": settings.chat_vectors_enabled}
+
+    @app.get("/api/debug/chat-vectors/search")
+    async def debug_chat_vector_search(q: str, user: AuthUser = Depends(http_user)):
+        from . import message_vectors
+
+        async with chat_session() as db:
+            hits = await message_vectors.recall_for_prompt(db, user.id, q, settings)
+        return {
+            "query": q,
+            "hits": [
+                {
+                    "chat_id": h["chat_id"],
+                    "seq": h["seq"],
+                    "role": h["role"],
+                    "content": h["content"],
+                    "distance": float(h["distance"]),
+                }
+                for h in hits
+            ],
+        }
+
+    @app.post("/api/debug/chat-vectors/backfill")
+    async def debug_chat_vector_backfill(user: AuthUser = Depends(http_user)):
+        from . import message_vectors
+
+        del user
+        async with chat_session() as db:
+            n = await message_vectors.backfill_from_messages(db, settings)
+        return {"indexed": n}
+
+
+@app.delete("/api/memories")
+async def clear_memories(user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        n = await memories.clear_memories(db, user.id)
+    return {"deleted": n}
+
+
+@app.delete("/api/memories/{mem_id}", status_code=204)
+async def delete_memory(mem_id: str, user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        if not await memories.delete_memory(db, user.id, mem_id):
+            raise HTTPException(status_code=404, detail="Memory not found")
+    return None
 
 
 @app.post("/api/auth/login")
@@ -143,10 +286,14 @@ async def auth_me(request: Request):
 
 @app.post("/api/chats", response_model=ChatOut, status_code=201)
 async def create_chat(body: ChatCreate, user: AuthUser = Depends(http_user)):
+    pid = (body.persona or "general").strip().lower() or "general"
+    if pid not in PERSONAS:
+        raise HTTPException(status_code=400, detail="Unknown persona")
     async with chat_session() as db:
-        chat = await chats.create_chat(db, user.id, body.title or "New chat")
+        chat = await chats.create_chat(db, user.id, body.title or "New chat", persona=pid)
         return ChatOut(
-            id=chat.id, title=chat.title, created_at=chat.created_at, updated_at=chat.updated_at
+            id=chat.id, title=chat.title, persona=_persona_of(chat),
+            created_at=chat.created_at, updated_at=chat.updated_at
         )
 
 
@@ -155,7 +302,8 @@ async def list_chats(user: AuthUser = Depends(http_user)):
     async with chat_session() as db:
         rows = await chats.list_chats(db, user.id)
         return [
-            ChatOut(id=c.id, title=c.title, created_at=c.created_at, updated_at=c.updated_at)
+            ChatOut(id=c.id, title=c.title, persona=_persona_of(c),
+                    created_at=c.created_at, updated_at=c.updated_at)
             for c in rows
         ]
 
@@ -170,6 +318,7 @@ async def get_chat(chat_id: str, user: AuthUser = Depends(http_user)):
         return ChatDetail(
             id=chat.id,
             title=chat.title,
+            persona=_persona_of(chat),
             created_at=chat.created_at,
             updated_at=chat.updated_at,
             messages=[
@@ -181,6 +330,26 @@ async def get_chat(chat_id: str, user: AuthUser = Depends(http_user)):
         )
 
 
+@app.patch("/api/chats/{chat_id}", response_model=ChatOut)
+async def update_chat_persona(
+    chat_id: str, body: ChatPersonaUpdate, user: AuthUser = Depends(http_user)
+):
+    pid = (body.persona or "").strip().lower()
+    if pid not in PERSONAS:
+        raise HTTPException(status_code=400, detail="Unknown persona")
+    async with chat_session() as db:
+        chat = await chats.get_chat_for_user(db, chat_id, user.id)
+        if chat is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        chat.persona = pid
+        await db.commit()
+        await db.refresh(chat)
+        return ChatOut(
+            id=chat.id, title=chat.title, persona=_persona_of(chat),
+            created_at=chat.created_at, updated_at=chat.updated_at
+        )
+
+
 @app.delete("/api/chats/{chat_id}", status_code=204)
 async def delete_chat(chat_id: str, user: AuthUser = Depends(http_user)):
     async with chat_session() as db:
@@ -189,7 +358,117 @@ async def delete_chat(chat_id: str, user: AuthUser = Depends(http_user)):
             raise HTTPException(status_code=404, detail="Chat not found")
         for m in await chats.list_messages(db, chat.id):
             await db.delete(m)
+        doc = await chats.get_chat_document(db, chat.id, user.id)
+        if doc is not None:
+            try:
+                collection = rag_store.get_collection(settings)
+                await asyncio.to_thread(rag_store.delete_chat_chunks, collection, chat.id, user.id)
+            except Exception as exc:
+                log.warning("Chunk cleanup failed for %s: %s", chat.id, exc)
+            await chats.delete_document(db, doc)
         await chats.delete_chat(db, chat)
+    return None
+
+
+def doc_to_out(doc) -> DocumentOut:
+    if doc.status == "ready":
+        progress = 100
+    elif doc.stage == "extracting" and doc.total_pages:
+        progress = 10 + int(40 * doc.processed_pages / max(doc.total_pages, 1))
+    elif doc.stage == "extracting":
+        progress = 10
+    elif doc.stage == "chunking":
+        progress = 55
+    elif doc.stage == "embedding":
+        progress = 75
+    else:
+        progress = 100 if doc.status == "failed" else 5
+    return DocumentOut(
+        id=doc.id,
+        filename=doc.filename,
+        size_bytes=doc.size_bytes,
+        page_count=doc.page_count,
+        chunk_count=doc.chunk_count,
+        status=doc.status,
+        stage=doc.stage,
+        progress=progress,
+        error=doc.error,
+        created_at=doc.created_at,
+    )
+
+
+@app.post("/api/chats/{chat_id}/documents", response_model=DocumentOut, status_code=201)
+async def upload_document(chat_id: str, file: UploadFile, user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        chat = await chats.get_chat_for_user(db, chat_id, user.id)
+        if chat is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        filename = (file.filename or "document.pdf").lower()
+        if not filename.endswith(".pdf"):
+            raise HTTPException(status_code=400, detail="Only PDF files are accepted.")
+        max_bytes = settings.max_pdf_mb * 1024 * 1024
+        data = bytearray()
+        while True:
+            piece = await file.read(1024 * 1024)
+            if not piece:
+                break
+            data += piece
+            if len(data) > max_bytes:
+                raise HTTPException(
+                    status_code=413, detail=f"PDF exceeds the {settings.max_pdf_mb}MB limit."
+                )
+        if bytes(data[:4]) != b"%PDF":
+            raise HTTPException(status_code=400, detail="That file is not a valid PDF.")
+        existing = await chats.get_chat_document(db, chat.id, user.id)
+        if existing is not None:
+            try:
+                collection = rag_store.get_collection(settings)
+                await asyncio.to_thread(rag_store.delete_chat_chunks, collection, chat.id, user.id)
+            except Exception as exc:
+                log.warning("Old chunk cleanup failed for %s: %s", chat.id, exc)
+            await chats.delete_document(db, existing)
+        doc = await chats.create_document(db, chat.id, user.id, file.filename or "document.pdf", len(data))
+        asyncio.create_task(rag_ingest.ingest_pdf(doc.id, bytes(data), settings, chat_session))
+        return doc_to_out(doc)
+
+
+@app.get("/api/chats/{chat_id}/documents", response_model=list[DocumentOut])
+async def list_documents(chat_id: str, user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        chat = await chats.get_chat_for_user(db, chat_id, user.id)
+        if chat is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        doc = await chats.get_chat_document(db, chat.id, user.id)
+        return [doc_to_out(doc)] if doc else []
+
+
+@app.get("/api/chats/{chat_id}/documents/{doc_id}", response_model=DocumentOut)
+async def get_document(chat_id: str, doc_id: str, user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        chat = await chats.get_chat_for_user(db, chat_id, user.id)
+        if chat is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        doc = await chats.get_document(db, doc_id)
+        if doc is None or doc.chat_id != chat.id:
+            raise HTTPException(status_code=404, detail="Document not found")
+        return doc_to_out(doc)
+
+
+@app.delete("/api/chats/{chat_id}/documents/{doc_id}", status_code=204)
+async def delete_document(chat_id: str, doc_id: str, user: AuthUser = Depends(http_user)):
+    async with chat_session() as db:
+        chat = await chats.get_chat_for_user(db, chat_id, user.id)
+        if chat is None:
+            raise HTTPException(status_code=404, detail="Chat not found")
+        doc = await chats.get_document(db, doc_id)
+        if doc is None or doc.chat_id != chat.id:
+            raise HTTPException(status_code=404, detail="Document not found")
+        try:
+            collection = rag_store.get_collection(settings)
+            await asyncio.to_thread(rag_store.delete_chat_chunks, collection, chat.id, user.id)
+        except Exception as exc:
+            log.warning("Chunk cleanup failed for %s: %s", chat.id, exc)
+        await chats.delete_document(db, doc)
     return None
 
 
@@ -256,15 +535,30 @@ async def run_turn(
             chat = await chats.create_chat(db, user.id, text.strip()[:60] or "New chat")
         _, user_pii = redact_pii(text)
         await chats.add_message(db, chat.id, "user", text, pii_found=user_pii)
-        llm_messages = await build_messages(db, chat.id, text, settings)
-        await ws.send_json({"type": "typing", "chat_id": chat.id})
+        remembered = await memories.save_facts_from_user_message(
+            db, user.id, text, settings,
+        )
 
+        plan = await plan_user_turn(db, chat.id, user.id, text, http)
+        route, citations, doc_id, chunks = plan["route"], plan["citations"], plan["doc_id"], plan["chunks"]
+        llm_messages = plan["llm_messages"]
+        not_found = route == "rag" and not chunks
+
+        await ws.send_json({"type": "typing", "chat_id": chat.id, "route": route})
+        if remembered is not None:
+            await ws.send_json({"type": "remembered", "chat_id": chat.id, "fact": remembered.fact})
+
+        async def _not_found_stream():
+            yield ("token", NOT_FOUND)
+
+        # Zero evidence: answer the exact sentence, skip the LLM entirely.
+        answer_stream = _not_found_stream() if not_found else stream_chat(llm_messages, settings, http)
         splitter = SentenceSplitter()
         full: list[str] = []
         first_token_ms: int | None = None
-        model, fallback = settings.groq_model, False
+        model, fallback = ("not-found" if not_found else settings.groq_model), False
         try:
-            async for kind, payload in stream_chat(llm_messages, settings, http):
+            async for kind, payload in answer_stream:
                 if kind == "token":
                     if first_token_ms is None:
                         first_token_ms = int((time.monotonic() - t0) * 1000)
@@ -285,6 +579,12 @@ async def run_turn(
             except Exception:
                 pass
             raise
+        except Exception:
+            log.exception("Turn failed for chat %s", chat.id)
+            await ws.send_json({"type": "error", "code": "turn_failed",
+                                "message": "Something went wrong answering that.",
+                                "chat_id": chat.id})
+            return
 
         for sid, sent in splitter.flush():
             await ws.send_json({"type": "sentence", "chat_id": chat.id, "id": sid, "text": sent})
@@ -298,13 +598,20 @@ async def run_turn(
         total_ms = int((time.monotonic() - t0) * 1000)
         await ws.send_json({"type": "done", "chat_id": chat.id, "model": model,
                             "fallback": fallback, "first_token_ms": first_token_ms,
-                            "total_ms": total_ms})
+                            "total_ms": total_ms, "route": route, "citations": citations,
+                            "doc_id": doc_id})
+        distances = [c["distance"] for c in chunks if c.get("distance") is not None]
         log_turn(settings, {
             "user_id": user.id, "chat_id": chat.id, "model": model, "fallback": fallback,
             "user_text": redacted_user, "assistant_text": redacted_answer,
             "first_token_ms": first_token_ms, "total_ms": total_ms,
+            "route": route, "doc_id": doc_id, "chunk_count": len(citations),
+            "min_distance": min(distances) if distances and route == "rag" else None,
         })
         asyncio.create_task(maybe_update_summary(chat_session, chat.id, settings, http))
+        asyncio.create_task(
+            memories.maybe_extract_memories(chat_session, chat.id, user.id, settings, http)
+        )
 
 
 @app.websocket("/ws/chat")

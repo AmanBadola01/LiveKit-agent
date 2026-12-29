@@ -15,25 +15,38 @@ _chat_factory = None
 _login_engine = None
 _login_factory = None
 
+# Schemes we know how to open. Anything else fails fast with the exact
+# format to use, instead of a deep SQLAlchemy/DBAPI import error.
+_KNOWN_SCHEMES = (
+    "sqlite",
+    "sqlite+aiosqlite",
+    "postgresql",
+    "postgresql+asyncpg",
+    "postgres",
+)
+
+_URL_HINT = (
+    "Postgres URLs must look like postgresql+asyncpg://user:pass@host/db "
+    "(plain postgres:// is also accepted)."
+)
+
 
 def _normalize(url: str) -> str:
     if url.startswith("postgres://"):
-        return "postgresql+asyncpg://" + url[len("postgres://") :]
+        return "postgresql+asyncpg://" + url[len("postgres://"):]
     if url.startswith("postgresql://") and not url.startswith("postgresql+asyncpg://"):
-        return "postgresql+asyncpg://" + url[len("postgresql://") :]
+        return "postgresql+asyncpg://" + url[len("postgresql://"):]
     return url
 
 
 def _engine(url: str, label: str):
+    scheme = url.split("://", 1)[0] if "://" in url else url
+    if scheme not in _KNOWN_SCHEMES:
+        raise RuntimeError(f"Bad {label} URL scheme ({scheme}://). " + _URL_HINT)
     try:
         return create_async_engine(_normalize(url), pool_pre_ping=True)
     except NoSuchModuleError as exc:
-        scheme = url.split("://", 1)[0] if "://" in url else url
-        raise RuntimeError(
-            f"Bad {label} URL scheme ({scheme}://). "
-            "Postgres URLs must look like postgresql+asyncpg://user:pass@host/db "
-            "(plain postgres:// is also accepted)."
-        ) from exc
+        raise RuntimeError(f"Bad {label} URL scheme ({scheme}://). " + _URL_HINT) from exc
 
 
 def init_engines(chat_url: str, login_url: str) -> None:

@@ -149,6 +149,29 @@ async def stream_chat(messages: list[dict], settings, http: httpx.AsyncClient):
             raise LLMFullyDown(str(groq_err), str(gemini_err))
 
 
+async def complete_once(messages: list[dict], settings, http: httpx.AsyncClient, max_tokens: int = 32) -> str:
+    """One short non-streaming Groq call (router verdicts and similar)."""
+    if not settings.groq_api_key:
+        raise LLMError("VOCARI_GROQ_API_KEY is not set")
+    resp = await http.post(
+        f"{settings.groq_base_url}/chat/completions",
+        headers={"Authorization": f"Bearer {settings.groq_api_key}"},
+        json={
+            "model": settings.groq_model,
+            "messages": messages,
+            "stream": False,
+            "max_tokens": max_tokens,
+            "temperature": 0.0,
+        },
+    )
+    if resp.status_code >= 400:
+        raise LLMError(f"Groq HTTP {resp.status_code}")
+    try:
+        return resp.json()["choices"][0]["message"].get("content") or ""
+    except (KeyError, IndexError, ValueError):
+        raise LLMError("Groq returned an unexpected shape")
+
+
 async def summarize_text(text: str, settings, http: httpx.AsyncClient) -> str:
     """One-shot rolling summary via Gemini. Returns "" when unavailable."""
     if not settings.gemini_api_key or not text.strip():
