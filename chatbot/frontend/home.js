@@ -48,6 +48,11 @@ function renderPersonaCards(personas) {
   }
 }
 
+// Back-forward cache can restore the pre-redesign home for "/"; reload when restored.
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) window.location.reload();
+});
+
 (async function homeBoot() {
   await VocariAuth.loadConfig();
   const logoutBtn = document.getElementById("logoutBtn");
