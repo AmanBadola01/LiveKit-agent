@@ -1,81 +1,406 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Vocari Chat</title>
-  <link rel="stylesheet" href="/styles.css" />
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocari — Text and voice, one conversation</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'ink': '#0E1F1C',
+            'ivory': '#EDE8DC',
+            'ivory-muted': '#A39F93',
+            'paper': '#F4F0E6',
+            'paper-card': '#FAF7F0',
+            'ink-text': '#141B19',
+            'muted': '#626A65',
+            'primary': '#0F5C56',
+            'primary-hover': '#0C4B46',
+            'copper': '#A85A2A',
+            'copper-text': '#9B4E20',
+            'copper-light': '#D48455',
+            'rule': '#D9D2C3',
+          },
+          fontFamily: {
+            'serif': ['"Fraunces"', 'Georgia', 'serif'],
+            'sans': ['"Inter"', 'sans-serif'],
+            'mono': ['"IBM Plex Mono"', 'monospace'],
+          },
+          fontSize: {
+            'footer-display': ['136px', { lineHeight: '0.92', letterSpacing: '-0.04em', fontWeight: '600' }],
+            'hero-headline': ['80px', { lineHeight: '1.03', letterSpacing: '-0.03em', fontWeight: '600' }],
+            'section-heading': ['40px', { lineHeight: '1.15', letterSpacing: '-0.02em', fontWeight: '500' }],
+            'feature-title': ['24px', { lineHeight: '1.3', letterSpacing: '-0.015em', fontWeight: '500' }],
+            'body-lg': ['17px', { lineHeight: '1.65', fontWeight: '400' }],
+            'mono-label': ['12px', { lineHeight: '1.4', letterSpacing: '0.08em', fontWeight: '500' }],
+          },
+          spacing: {
+            'xs': '4px',
+            'sm': '8px',
+            'md': '12px',
+            'lg': '16px',
+            'xl': '24px',
+            '2xl': '32px',
+            '3xl': '48px',
+            '4xl': '64px',
+            '5xl': '96px',
+          },
+          borderRadius: {
+            'sm': '4px',
+            'DEFAULT': '8px',
+            'lg': '12px',
+            'full': '9999px',
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    html {
+      scroll-behavior: smooth;
+    }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+    [hidden] { display: none !important; }
+    .journal-shadow {
+      box-shadow: 0 18px 44px rgba(14, 31, 28, 0.08);
+    }
+  </style>
 </head>
-<body class="page-home">
-  <video class="bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/130837c4-0244-4f37-9c61-8d801d93fd29.jpg" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_104303_0c6d60b2-9353-408e-9449-585108a22fb5.mp4"></video>
-  <div class="bg-veil" aria-hidden="true"></div>
+<body class="bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
+  <div class="min-h-screen flex flex-col bg-paper">
 
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-dot" aria-hidden="true"></span>
-      <strong>Vocari Chat</strong>
-    </div>
-    <nav class="site-nav" aria-label="Site">
-      <a class="site-link site-link-active" href="/" aria-current="page">Home</a>
-      <a class="site-link" href="/agent.html">Agent</a>
-      <a class="site-link" href="/personas.html">Personas</a>
-      <a class="site-link" href="/about.html">About</a>
-    </nav>
-    <div class="topbar-end">
-      <span id="userLine" class="user-email"></span>
-      <button id="logoutBtn" type="button" class="btn-signout" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-        Sign out
-      </button>
-    </div>
-  </header>
-
-  <main class="home-main">
-    <section class="home-hero">
-      <div class="hero-orb" aria-hidden="true">
-        <svg viewBox="0 0 64 64" fill="none"><circle cx="32" cy="32" r="30" stroke="rgba(242,193,78,.45)" stroke-width="1.5"/><rect x="22" y="22" width="4" height="20" rx="2" fill="#f2c14e"/><rect x="30" y="16" width="4" height="32" rx="2" fill="#ffd35c"/><rect x="38" y="24" width="4" height="16" rx="2" fill="#f2c14e"/></svg>
-      </div>
-      <h1 class="home-title">Talk to your knowledge.</h1>
-      <p class="home-sub">A voice-first AI agent grounded in your documents and tailored by custom personas.</p>
-      <div class="home-ctas">
-        <a class="btn-gold" href="/agent.html">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><path d="M12 19v4"/><path d="M8 23h8"/></svg>
-          Launch Agent
+    <!-- 1. Navigation -->
+    <header class="sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10">
+      <div class="max-w-[1280px] mx-auto px-3xl py-md flex items-center justify-between gap-xl">
+        <a href="#top" class="flex items-baseline gap-sm">
+          <span class="font-serif text-feature-title text-ivory tracking-tight">Vocari</span>
+          <span class="font-mono text-mono-label uppercase text-ivory-muted">Journal</span>
         </a>
-        <a class="btn-outline" href="/personas.html">
-          Explore Personas
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
-        </a>
+
+        <nav aria-label="Primary navigation" class="flex items-center gap-xl">
+          <a href="#top" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Home</a>
+          <a href="/agent.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Agent</a>
+          <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
+          <a href="/about.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">About</a>
+          <span id="userLine" class="font-sans text-xs text-ivory-muted max-w-[180px] truncate hidden sm:inline" aria-live="polite"></span>
+          <button id="logoutBtn" type="button" class="ml-sm inline-flex items-center gap-xs px-md py-xs rounded border border-ivory/25 text-ivory/90 hover:text-ivory hover:border-ivory/50 hover:bg-ivory/5 font-sans text-sm transition-colors" hidden>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">logout</span>
+            <span>Sign out</span>
+          </button>
+        </nav>
       </div>
-    </section>
+    </header>
 
-    <section class="home-features" aria-label="Features">
-      <article class="feature-card">
-        <div class="feature-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 10v4"/><path d="M8 8v8"/><path d="M12 5v14"/><path d="M16 9v6"/><path d="M20 11v2"/></svg>
-        </div>
-        <h2>Voice Agent</h2>
-        <p>Natural, real-time speech conversations.</p>
-      </article>
-      <article class="feature-card">
-        <div class="feature-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-        </div>
-        <h2>Document RAG</h2>
-        <p>Attach PDFs for grounded, cited answers.</p>
-      </article>
-      <article class="feature-card">
-        <div class="feature-icon" aria-hidden="true">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-        </div>
-        <h2>AI Personas</h2>
-        <p>Switch voice tone and expertise instantly.</p>
-      </article>
-    </section>
-  </main>
+    <main id="top" class="flex-1">
 
-  <script src="/auth.js?v=site-1"></script>
-  <script src="/site.js?v=site-1"></script>
-  <script>(function(){var v=document.querySelector("video.bg-video");var q=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)");if(!v||!q)return;function sync(){if(q.matches)v.pause();else{var p=v.play();if(p)p.catch(function(){});}}sync();if(q.addEventListener)q.addEventListener("change",sync);else q.addListener(sync);})();</script>
-</body>
-</html>
+      <!-- 2. Hero: Split Layout, Left Aligned -->
+      <section class="max-w-[1280px] mx-auto px-3xl pt-4xl pb-5xl border-b border-rule">
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-4xl items-center">
+
+          <!-- Left Column -->
+          <div class="flex flex-col items-start gap-xl">
+            <span class="font-mono text-mono-label uppercase text-muted">
+              Text and voice, one conversation
+            </span>
+
+            <h1 class="font-serif text-hero-headline text-ink-text text-balance">
+              Type it. Say it. Keep the thread.
+            </h1>
+
+            <p class="font-sans text-body-lg text-muted max-w-[52ch] text-pretty">
+              Vocari is an AI assistant that answers from your PDFs, remembers what matters, and switches from chat to voice without losing your place.
+            </p>
+
+            <div class="pt-sm">
+              <a href="/agent.html" class="inline-flex items-center gap-md px-2xl py-lg rounded bg-primary hover:bg-primary-hover text-white font-sans text-base font-medium transition-colors">
+                <span>Agent</span>
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+              </a>
+            </div>
+          </div>
+
+          <!-- Right Column: Product Preview -->
+          <aside aria-label="Vocari conversation preview" class="bg-paper-card border border-rule rounded-lg journal-shadow overflow-hidden">
+            <!-- Preview Masthead -->
+            <div class="px-xl py-md border-b border-rule flex items-center justify-between gap-md">
+              <div class="flex items-center gap-sm min-w-0">
+                <span class="material-symbols-outlined text-[16px] text-primary shrink-0" aria-hidden="true">description</span>
+                <span class="font-mono text-mono-label uppercase text-muted truncate">research-report.pdf</span>
+              </div>
+              <span class="font-mono text-mono-label uppercase text-muted shrink-0">P. 1–24</span>
+            </div>
+
+            <!-- Typed Question & Answer with Page Reference -->
+            <div class="p-xl flex flex-col gap-xl">
+              <!-- Typed Question -->
+              <div class="flex flex-col gap-xs pl-lg border-l-2 border-rule">
+                <span class="font-mono text-mono-label uppercase text-muted">You · 10:42</span>
+                <p class="font-serif text-feature-title text-ink-text">
+                  What drove Q3 enterprise net retention?
+                </p>
+              </div>
+
+              <!-- Answer with Page Reference -->
+              <div class="flex flex-col gap-md">
+                <div class="flex items-center gap-sm">
+                  <span class="w-6 h-6 rounded-full bg-ink text-ivory font-serif text-xs font-medium inline-flex items-center justify-center shrink-0">V</span>
+                  <span class="font-mono text-mono-label uppercase text-muted">Vocari · 10:42</span>
+                </div>
+
+                <p class="font-sans text-body-lg text-ink-text">
+                  Enterprise net dollar retention climbed to 118.4%, led by multi-year seat expansions in North America.<sup class="font-mono text-mono-label text-copper-text ml-xs">[1]</sup>
+                </p>
+
+                <!-- Inline Page Reference Callout -->
+                <div class="border-l-2 border-copper pl-md py-xs flex flex-col gap-xs">
+                  <span class="font-mono text-mono-label uppercase text-copper-text">[1] Page 4 · Revenue Breakdown</span>
+                  <p class="font-sans text-sm text-muted leading-relaxed">
+                    “Existing North American enterprise accounts expanded seat counts by 24% QoQ across annual renewals.”
+                  </p>
+                </div>
+              </div>
+
+              <!-- Voice Call Card with Copper Waveform -->
+              <div class="bg-ink text-ivory rounded-lg p-xl flex flex-col gap-md border border-ink">
+                <div class="flex items-center justify-between gap-md">
+                  <div class="flex items-center gap-sm">
+                    <span class="w-2.5 h-2.5 rounded-full bg-copper shrink-0" aria-hidden="true"></span>
+                    <span class="font-mono text-mono-label uppercase text-ivory-muted">Voice call · 01:48</span>
+                  </div>
+                  <span class="font-mono text-mono-label uppercase text-copper-light">Live thread</span>
+                </div>
+
+                <!-- Copper Waveform -->
+                <div class="flex items-center gap-xs h-10 py-xs" aria-hidden="true">
+                  <span class="w-1 bg-copper rounded-full h-3"></span>
+                  <span class="w-1 bg-copper rounded-full h-5"></span>
+                  <span class="w-1 bg-copper rounded-full h-8"></span>
+                  <span class="w-1 bg-copper rounded-full h-4"></span>
+                  <span class="w-1 bg-copper rounded-full h-9"></span>
+                  <span class="w-1 bg-copper rounded-full h-6"></span>
+                  <span class="w-1 bg-copper rounded-full h-3"></span>
+                  <span class="w-1 bg-copper rounded-full h-7"></span>
+                  <span class="w-1 bg-copper rounded-full h-10"></span>
+                  <span class="w-1 bg-copper rounded-full h-5"></span>
+                  <span class="w-1 bg-copper rounded-full h-8"></span>
+                  <span class="w-1 bg-copper rounded-full h-4"></span>
+                  <span class="w-1 bg-copper rounded-full h-6"></span>
+                  <span class="w-1 bg-copper rounded-full h-9"></span>
+                  <span class="w-1 bg-copper rounded-full h-4"></span>
+                  <span class="w-1 bg-copper rounded-full h-7"></span>
+                  <span class="w-1 bg-copper rounded-full h-3"></span>
+                  <span class="w-1 bg-copper rounded-full h-5"></span>
+                  <span class="w-1 bg-copper rounded-full h-8"></span>
+                  <span class="w-1 bg-copper rounded-full h-4"></span>
+                  <span class="w-1 bg-copper rounded-full h-6"></span>
+                  <span class="w-1 bg-copper rounded-full h-3"></span>
+                </div>
+
+                <p class="font-sans text-sm text-ivory/90 leading-relaxed">
+                  “Read me the EMEA churn note from page eleven, then compare it to Q2.”
+                </p>
+              </div>
+            </div>
+          </aside>
+
+        </div>
+      </section>
+
+      <!-- 3. "What it does": Three Numbered Entries Separated by Thin Rules -->
+      <section id="features" class="max-w-[1280px] mx-auto px-3xl py-5xl">
+        <div class="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-3xl items-start">
+          <div class="flex flex-col gap-sm">
+            <span class="font-mono text-mono-label uppercase text-muted">How it works</span>
+            <h2 class="font-serif text-section-heading text-ink-text">What it does</h2>
+          </div>
+
+          <div class="flex flex-col border-t border-rule">
+            <!-- Entry 01 -->
+            <article class="py-2xl border-b border-rule grid grid-cols-1 md:grid-cols-[64px_minmax(0,260px)_minmax(0,1fr)] gap-lg items-baseline">
+              <span class="font-mono text-mono-label uppercase text-copper-text tabular-nums">01</span>
+              <h3 class="font-serif text-feature-title text-ink-text">Talk or type</h3>
+              <p class="font-sans text-body-lg text-muted text-pretty">
+                Start typing at your desk, switch to a voice call on a walk, and return to the written page. Every spoken exchange lands in the same continuous thread.
+              </p>
+            </article>
+
+            <!-- Entry 02 -->
+            <article class="py-2xl border-b border-rule grid grid-cols-1 md:grid-cols-[64px_minmax(0,260px)_minmax(0,1fr)] gap-lg items-baseline">
+              <span class="font-mono text-mono-label uppercase text-copper-text tabular-nums">02</span>
+              <h3 class="font-serif text-feature-title text-ink-text">Answers from your PDF with page references</h3>
+              <p class="font-sans text-body-lg text-muted text-pretty">
+                Upload reports, contracts, or papers. Vocari grounds its answers in your files, cites exact page numbers in the margin, and tells you plainly when a fact is not in the document.
+              </p>
+            </article>
+
+            <!-- Entry 03 -->
+            <article class="py-2xl border-b border-rule grid grid-cols-1 md:grid-cols-[64px_minmax(0,260px)_minmax(0,1fr)] gap-lg items-baseline">
+              <span class="font-mono text-mono-label uppercase text-copper-text tabular-nums">03</span>
+              <h3 class="font-serif text-feature-title text-ink-text">Memory you can review and delete</h3>
+              <p class="font-sans text-body-lg text-muted text-pretty">
+                Vocari carries your ongoing projects and preferences across conversations. Open the memory ledger anytime to inspect what is saved or delete any note in one click.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Personas: Dark Ink Band -->
+      <section id="personas" class="bg-ink text-ivory py-5xl border-y border-ivory/10">
+        <div class="max-w-[1280px] mx-auto px-3xl flex flex-col gap-3xl">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-lg pb-xl border-b border-ivory/15">
+            <div class="flex flex-col gap-sm">
+              <span class="font-mono text-mono-label uppercase text-ivory-muted">Personas</span>
+              <h2 class="font-serif text-section-heading text-ivory">Choose the voice that fits the work</h2>
+            </div>
+            <p class="font-sans text-body-lg text-ivory-muted max-w-[42ch]">
+              Switch personas mid-thread without losing your documents or memory.
+            </p>
+          </div>
+
+          <div id="personaGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-xl">
+            <article class="flex flex-col gap-lg p-xl rounded-lg border border-ivory/15 bg-ivory/[0.03]">
+              <div class="flex items-center gap-md">
+                <span class="w-11 h-11 rounded-full border border-copper bg-copper/20 text-ivory font-serif text-lg font-medium inline-flex items-center justify-center shrink-0">G</span>
+                <div class="flex flex-col">
+                  <h3 class="font-serif text-feature-title text-ivory">General Assistant</h3>
+                  <span class="font-mono text-mono-label uppercase text-ivory-muted">Balanced help</span>
+                </div>
+              </div>
+              <p class="font-sans text-body-lg text-ivory/85 text-pretty">
+                “Here is the short version first—we can go deeper into any section if you want.”
+              </p>
+            </article>
+            <article class="flex flex-col gap-lg p-xl rounded-lg border border-ivory/15 bg-ivory/[0.03]">
+              <div class="flex items-center gap-md">
+                <span class="w-11 h-11 rounded-full border border-ivory/30 bg-ivory/10 text-ivory font-serif text-lg font-medium inline-flex items-center justify-center shrink-0">C</span>
+                <div class="flex flex-col">
+                  <h3 class="font-serif text-feature-title text-ivory">Customer Support Agent</h3>
+                  <span class="font-mono text-mono-label uppercase text-ivory-muted">Patient</span>
+                </div>
+              </div>
+              <p class="font-sans text-body-lg text-ivory/85 text-pretty">
+                “I hear you on the billing surprise. Let’s confirm the invoice date, then fix the charge.”
+              </p>
+            </article>
+            <article class="flex flex-col gap-lg p-xl rounded-lg border border-ivory/15 bg-ivory/[0.03]">
+              <div class="flex items-center gap-md">
+                <span class="w-11 h-11 rounded-full border border-ivory/30 bg-ivory/10 text-ivory font-serif text-lg font-medium inline-flex items-center justify-center shrink-0">T</span>
+                <div class="flex flex-col">
+                  <h3 class="font-serif text-feature-title text-ivory">Technical Expert</h3>
+                  <span class="font-mono text-mono-label uppercase text-ivory-muted">Precise</span>
+                </div>
+              </div>
+              <p class="font-sans text-body-lg text-ivory/85 text-pretty">
+                “Step one: open Settings → Integrations. Step two: rotate the API key and save.”
+              </p>
+            </article>
+            <article class="flex flex-col gap-lg p-xl rounded-lg border border-ivory/15 bg-ivory/[0.03]">
+              <div class="flex items-center gap-md">
+                <span class="w-11 h-11 rounded-full border border-ivory/30 bg-ivory/10 text-ivory font-serif text-lg font-medium inline-flex items-center justify-center shrink-0">S</span>
+                <div class="flex flex-col">
+                  <h3 class="font-serif text-feature-title text-ivory">Sales Assistant</h3>
+                  <span class="font-mono text-mono-label uppercase text-ivory-muted">Upbeat</span>
+                </div>
+              </div>
+              <p class="font-sans text-body-lg text-ivory/85 text-pretty">
+                “The Pro tier covers voice plus document chat—want a quick comparison before you decide?”
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Closing CTA -->
+      <section class="max-w-[1280px] mx-auto px-3xl py-5xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-2xl py-2xl border-y border-rule">
+          <h2 class="font-serif text-section-heading text-ink-text">
+            Start your first thread.
+          </h2>
+          <a href="/agent.html" class="inline-flex items-center justify-center gap-md px-2xl py-lg rounded bg-primary hover:bg-primary-hover text-white font-sans text-base font-medium transition-colors self-start md:self-auto">
+            <span>Agent</span>
+            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Editorial Footer -->
+    <footer class="bg-ink text-ivory border-t-2 border-copper">
+      <div class="max-w-[1280px] mx-auto px-3xl pt-4xl pb-2xl flex flex-col gap-4xl">
+
+        <!-- Upper Editorial Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-3xl items-start">
+          <div class="flex flex-col gap-lg">
+            <span class="font-mono text-mono-label uppercase text-copper-light">Colophon · Issue 01</span>
+            <p class="font-serif text-section-heading text-ivory max-w-[18ch] text-balance">
+              Every question, typed or spoken, on one continuous page.
+            </p>
+          </div>
+
+          <div class="grid grid-cols-3 gap-xl pt-sm">
+            <div class="flex flex-col gap-md">
+              <span class="font-mono text-mono-label uppercase text-ivory-muted">Navigate</span>
+              <ul class="flex flex-col gap-sm font-sans text-sm text-ivory/85">
+                <li><a href="#top" class="hover:text-ivory transition-colors">Home</a></li>
+                <li><a href="/agent.html" class="hover:text-ivory transition-colors">Agent</a></li>
+                <li><a href="/personas.html" class="hover:text-ivory transition-colors">Personas</a></li>
+                <li><a href="/about.html" class="hover:text-ivory transition-colors">About</a></li>
+              </ul>
+            </div>
+
+            <div class="flex flex-col gap-md">
+              <span class="font-mono text-mono-label uppercase text-ivory-muted">Capabilities</span>
+              <ul class="flex flex-col gap-sm font-sans text-sm text-ivory/85">
+                <li><a href="#features" class="hover:text-ivory transition-colors">Talk or type</a></li>
+                <li><a href="#features" class="hover:text-ivory transition-colors">PDF citations</a></li>
+                <li><a href="#features" class="hover:text-ivory transition-colors">Memory ledger</a></li>
+              </ul>
+            </div>
+
+            <div class="flex flex-col gap-md">
+              <span class="font-mono text-mono-label uppercase text-ivory-muted">Personas</span>
+              <ul id="personaFooterList" class="flex flex-col gap-sm font-sans text-sm text-ivory/85">
+                <li><a href="/personas.html#general" class="hover:text-ivory transition-colors">General Assistant</a></li>
+                <li><a href="/personas.html#support" class="hover:text-ivory transition-colors">Customer Support Agent</a></li>
+                <li><a href="/personas.html#technical" class="hover:text-ivory transition-colors">Technical Expert</a></li>
+                <li><a href="/personas.html#sales" class="hover:text-ivory transition-colors">Sales Assistant</a></li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- Loud Oversized Editorial Wordmark -->
+        <div class="pt-xl border-t border-ivory/15 flex flex-col md:flex-row md:items-end justify-between gap-xl">
+          <div class="flex items-baseline gap-md">
+            <span class="font-serif text-footer-display text-ivory select-none">Vocari<span class="text-copper">.</span></span>
+          </div>
+          <div class="flex flex-col md:items-end gap-xs pb-md">
+            <span class="font-mono text-mono-label uppercase text-ivory-muted">Text and voice journal</span>
+            <span class="font-mono text-mono-label uppercase text-ivory-muted">Document-grounded · Private by default</span>
+          </div>
+        </div>
+
+      </div>
+    </footer>
+
+  </div>
+
+  <script src="/auth.js?v=home-1"></script>
+  <script src="/home.js?v=home-1"></script>
+</body></html>
