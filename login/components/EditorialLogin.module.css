@@ -379,6 +379,26 @@
   text-decoration: underline;
 }
 
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.backLink .materialIcon {
+  font-size: 18px;
+}
+
 .error {
   margin: 0;
   padding: 12px 14px;
