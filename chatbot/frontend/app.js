@@ -476,6 +476,11 @@ function personaDisplayName(id) {
   return p ? p.name : id || "Assistant";
 }
 
+function personaForMessage(m) {
+  if (m?.persona && VALID_PERSONAS.has(m.persona)) return m.persona;
+  return "general";
+}
+
 function personaLetter(id) {
   const name = personaDisplayName(id);
   return (name.trim().charAt(0) || "V").toUpperCase();
@@ -866,7 +871,9 @@ async function openChat(id) {
   syncChatHeader(detail.title);
   els.messages.innerHTML = "";
   for (const m of detail.messages) {
-    addBubble(m.role, m.content, m.model, { created_at: m.created_at, persona: state.chatPersona });
+    const meta = { created_at: m.created_at };
+    if (m.role === "assistant") meta.persona = personaForMessage(m);
+    addBubble(m.role, m.content, m.model, meta);
   }
   updateEmptyHint();
   refreshList();
