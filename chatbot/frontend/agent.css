@@ -28,6 +28,10 @@ body.agent-journal {
   min-height: 0;
   overflow: hidden;
 }
+.agent-doc-header {
+  width: 100%;
+  max-width: 1020px;
+}
 #chatPanel {
   flex: 1 1 auto;
   min-height: 0;
