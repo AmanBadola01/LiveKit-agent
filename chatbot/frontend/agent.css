@@ -177,10 +177,13 @@ body.agent-journal {
   padding: 12px 8px 4px;
 }
 
-.editorial-journal .journal-entry section {
-  grid-template-columns: minmax(0, 700px) 260px;
+.journal-entry-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 48px;
+  align-items: start;
 }
-.editorial-journal .msg-item:last-child section {
+.editorial-journal .msg-item:last-child .journal-entry-grid {
   border-bottom: 0;
 }
 .editorial-journal .msg-user-label {
@@ -474,4 +477,88 @@ body.agent-journal {
   border-radius: inherit;
   background: #0f5c56;
   transition: width 0.12s ease-out;
+}
+
+/* —— Mobile: full-width chat; sidebar as drawer —— */
+@media (max-width: 1023px) {
+  .agent-workspace-row .agent-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 50;
+    width: min(280px, 88vw);
+    max-width: 88vw;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 12px 0 40px rgba(14, 31, 28, 0.35);
+  }
+  .agent-workspace-row .agent-sidebar.is-open {
+    transform: translateX(0);
+  }
+  .agent-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    border: 0;
+    padding: 0;
+    margin: 0;
+    background: rgba(14, 31, 28, 0.48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .agent-sidebar-backdrop:not([hidden]).is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  body.agent-sidebar-open {
+    overflow: hidden;
+  }
+  .agent-main-col {
+    width: 100%;
+    min-width: 0;
+  }
+  #chatPanel {
+    padding-bottom: 6.5rem;
+  }
+  .journal-entry-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .journal-entry-grid > [aria-hidden="true"]:empty {
+    display: none;
+  }
+  .editorial-journal .msg-margin {
+    padding-top: 12px;
+    margin-top: 4px;
+    border-top: 1px solid #d9d2c3;
+  }
+  .agent-doc-header {
+    flex-wrap: wrap;
+  }
+  .agent-doc-persona {
+    flex: 1 1 100%;
+    justify-content: flex-start;
+    padding-left: 2.75rem;
+  }
+  .agent-doc-title-row h1 {
+    font-size: 18px;
+    line-height: 1.25;
+  }
+  #composer #box {
+    min-width: 2.5rem;
+    flex: 1 1 0%;
+  }
+  #voiceModeLink {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  #attachBtn,
+  #sendBtn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
 }
