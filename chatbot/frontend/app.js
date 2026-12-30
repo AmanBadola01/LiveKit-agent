@@ -15,6 +15,7 @@ const els = {
   chatList: document.getElementById("chatList"),
   newChatBtn: document.getElementById("newChatBtn"),
   docArea: document.getElementById("docArea"),
+  chatPanel: document.getElementById("chatPanel"),
   messages: document.getElementById("messages"),
   emptyHint: document.getElementById("emptyHint"),
   typingRow: document.getElementById("typingRow"),
@@ -72,7 +73,11 @@ const state = {
   preferredPersona: null,
   chatPersona: "general",
   personaCatalog: [],
+  bulkLoadingMessages: false,
+  stickToBottom: true,
 };
+
+let scrollChatRaf = 0;
 
 const VALID_PERSONAS = new Set(["general", "support", "technical", "sales"]);
 
@@ -307,6 +312,17 @@ function bindEditorialUi() {
       els.chatMsg.textContent = e.message || "Could not clear memory";
     }
   });
+  bindComposerInset();
+  els.chatPanel?.addEventListener(
+    "scroll",
+    () => {
+      const panel = els.chatPanel;
+      if (!panel) return;
+      const gap = panel.scrollHeight - panel.scrollTop - panel.clientHeight;
+      state.stickToBottom = gap < 120;
+    },
+    { passive: true }
+  );
 }
 
 // Keep the header Voice entry bound to the open chat only (shared chat_id).
@@ -508,6 +524,47 @@ function msgTimeNow() {
   return new Date().toISOString();
 }
 
+function scrollChatToBottom({ behavior = "auto" } = {}) {
+  const panel = els.chatPanel;
+  if (!panel) return;
+  const top = panel.scrollHeight - panel.clientHeight;
+  panel.scrollTo({ top: Math.max(0, top), behavior });
+}
+
+function scheduleScrollChatToBottom({ behavior = "auto" } = {}) {
+  if (scrollChatRaf) cancelAnimationFrame(scrollChatRaf);
+  scrollChatRaf = requestAnimationFrame(() => {
+    scrollChatRaf = 0;
+    scrollChatToBottom({ behavior });
+    if (behavior === "auto") {
+      requestAnimationFrame(() => scrollChatToBottom({ behavior: "auto" }));
+    }
+  });
+}
+
+function bindComposerInset() {
+  const foot = document.querySelector(".composer-foot");
+  const panel = els.chatPanel;
+  if (!foot || !panel) return;
+  const sync = () => {
+    const h = foot.getBoundingClientRect().height;
+    panel.style.setProperty("--composer-inset", `${Math.ceil(h) + 16}px`);
+  };
+  sync();
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(sync).observe(foot);
+  }
+  window.addEventListener("resize", sync, { passive: true });
+}
+
+function afterMessageAppended(meta = {}) {
+  if (state.bulkLoadingMessages) return;
+  const behavior = meta.scrollBehavior || (meta.role === "user" ? "auto" : "smooth");
+  if (state.stickToBottom || meta.role === "user") {
+    scheduleScrollChatToBottom({ behavior });
+  }
+}
+
 function addBubble(role, text, model, meta = {}) {
   if (EDITORIAL) return addBubbleEditorial(role, text, model, meta);
   const li = document.createElement("li");
@@ -541,7 +598,7 @@ function addBubble(role, text, model, meta = {}) {
   }
 
   els.messages.appendChild(li);
-  li._scroll.scrollIntoView({ block: "end", behavior: "smooth" });
+  afterMessageAppended({ role });
   updateEmptyHint();
   return li;
 }
@@ -578,7 +635,7 @@ function addBubbleEditorial(role, text, model, meta = {}) {
   }
 
   els.messages.appendChild(li);
-  li._scroll?.scrollIntoView({ block: "end", behavior: "smooth" });
+  afterMessageAppended({ role, scrollBehavior: meta.scrollBehavior });
   updateEmptyHint();
   return li;
 }
@@ -590,6 +647,7 @@ function setBusy(streaming) {
   els.sendBtn.disabled = streaming;
   updateEmptyHint();
   updateVoiceLink();
+  if (streaming && state.stickToBottom) scheduleScrollChatToBottom({ behavior: "auto" });
 }
 
 function activeStreamVisible() {
@@ -870,11 +928,15 @@ async function openChat(id) {
   syncPersonaUi();
   syncChatHeader(detail.title);
   els.messages.innerHTML = "";
+  state.bulkLoadingMessages = true;
+  state.stickToBottom = true;
   for (const m of detail.messages) {
     const meta = { created_at: m.created_at };
     if (m.role === "assistant") meta.persona = personaForMessage(m);
     addBubble(m.role, m.content, m.model, meta);
   }
+  state.bulkLoadingMessages = false;
+  scheduleScrollChatToBottom({ behavior: "auto" });
   updateEmptyHint();
   refreshList();
   loadDoc(id);
@@ -943,11 +1005,13 @@ function connectWs() {
       });
       state.streamEl._md = "";
       setBusy(true);
+      scheduleScrollChatToBottom({ behavior: "auto" });
     } else if (msg.type === "token") {
       if (!wsTargetsActiveStream(msg)) return;
       if (!state.streamEl || !state.streamEl._body) return;
       state.streamEl._md += msg.text;
       state.streamEl._body.innerHTML = renderMarkdown(state.streamEl._md);
+      if (state.stickToBottom) scheduleScrollChatToBottom({ behavior: "auto" });
     } else if (msg.type === "sentence") {
       if (!wsTargetsActiveStream(msg)) return;
       enqueueSentence(msg);
@@ -977,7 +1041,7 @@ function connectWs() {
           setMessageMeta(state.streamEl, msg.model, msg.route === "rag" ? " · from document" : "");
         }
         refreshList();
-        state.streamEl._scroll?.scrollIntoView({ block: "end" });
+        scheduleScrollChatToBottom({ behavior: "auto" });
         state.streamEl = null;
       }
       state.activeStream = null;
@@ -1015,7 +1079,9 @@ function connectWs() {
 function sendMessage(text) {
   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) connectWs();
   state.activeStream = { chatId: state.chatId ?? null };
-  addBubble("user", text, null, { created_at: msgTimeNow() });
+  state.stickToBottom = true;
+  addBubble("user", text, null, { created_at: msgTimeNow(), scrollBehavior: "auto" });
+  scheduleScrollChatToBottom({ behavior: "auto" });
   els.chatMsg.textContent = "";
   setBusy(true);
   const payload = { type: "message", text };
