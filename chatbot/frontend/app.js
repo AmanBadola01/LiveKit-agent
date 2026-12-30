@@ -45,6 +45,10 @@ const els = {
   composerUploadPct: document.getElementById("composerUploadPct"),
   composerUploadTrack: document.querySelector("#composerUpload .composer-upload-track"),
   micBtn: document.getElementById("micBtn"),
+  side: document.getElementById("side"),
+  sidebarOpenBtn: document.getElementById("sidebarOpenBtn"),
+  sidebarCloseBtn: document.getElementById("sidebarCloseBtn"),
+  sidebarBackdrop: document.getElementById("sidebarBackdrop"),
 };
 
 const EDITORIAL = document.documentElement.dataset.vocariAgent === "journal-v1";
@@ -543,7 +547,7 @@ function addBubbleEditorial(role, text, model, meta = {}) {
   const pName = personaDisplayName(personaId).toUpperCase();
 
   if (role === "user") {
-    li.innerHTML = `<section class="grid grid-cols-[minmax(0,700px)_260px] gap-3xl items-start pb-2xl border-b border-rule"><div class="flex flex-col gap-xl"><div class="flex flex-col gap-xs pl-md border-l-2 border-rule"><span class="msg-user-label font-mono text-mono-label uppercase text-muted">YOU${time ? ` · ${time}` : ""}</span><h2 class="msg-user-text font-serif text-question text-ink-text text-balance">${renderMarkdown(text)}</h2></div></div><div aria-hidden="true"></div></section>`;
+    li.innerHTML = `<section class="journal-entry-grid pb-2xl border-b border-rule"><div class="flex flex-col gap-xl"><div class="flex flex-col gap-xs pl-md border-l-2 border-rule"><span class="msg-user-label font-mono text-mono-label uppercase text-muted">YOU${time ? ` · ${time}` : ""}</span><h2 class="msg-user-text font-serif text-question text-ink-text text-balance">${renderMarkdown(text)}</h2></div></div><div aria-hidden="true"></div></section>`;
     li._body = li.querySelector(".msg-user-text");
     li._scroll = li;
   } else {
@@ -556,7 +560,7 @@ function addBubbleEditorial(role, text, model, meta = {}) {
     const marginAside = marginBody
       ? `<aside class="msg-margin flex flex-col gap-lg pt-xl" aria-label="Margin note">${marginBody}</aside>`
       : `<div aria-hidden="true"></div>`;
-    li.innerHTML = `<section class="grid grid-cols-[minmax(0,700px)_260px] gap-3xl items-start pb-2xl border-b border-rule"><div class="flex flex-col gap-md"><div class="msg-assistant-head flex items-center gap-sm pt-xs"><span class="msg-avatar-letter w-6 h-6 rounded-full bg-ink text-ivory font-serif text-xs flex items-center justify-center shrink-0" aria-hidden="true">${personaLetter(personaId)}</span><span class="msg-assistant-label font-mono text-mono-label uppercase text-primary font-medium">${escapeHtml(pName)}${time ? ` · ${time}` : ""}</span></div><div class="msg-body font-sans text-answer-body text-ink-text">${bodyHtml}</div><div class="msg-meta hidden text-sm text-muted"></div></div>${marginAside}</section>`;
+    li.innerHTML = `<section class="journal-entry-grid pb-2xl border-b border-rule"><div class="flex flex-col gap-md"><div class="msg-assistant-head flex items-center gap-sm pt-xs"><span class="msg-avatar-letter w-6 h-6 rounded-full bg-ink text-ivory font-serif text-xs flex items-center justify-center shrink-0" aria-hidden="true">${personaLetter(personaId)}</span><span class="msg-assistant-label font-mono text-mono-label uppercase text-primary font-medium">${escapeHtml(pName)}${time ? ` · ${time}` : ""}</span></div><div class="msg-body font-sans text-answer-body text-ink-text">${bodyHtml}</div><div class="msg-meta hidden text-sm text-muted"></div></div>${marginAside}</section>`;
     li._body = li.querySelector(".msg-body");
     li._meta = li.querySelector(".msg-meta");
     li._scroll = li.querySelector("section");
@@ -794,9 +798,27 @@ async function refreshList() {
   }
 }
 
+function closeMobileSidebar() {
+  setMobileSidebarOpen(false);
+}
+
+function setMobileSidebarOpen(open) {
+  if (!els.side) return;
+  const mobile = window.matchMedia("(max-width: 1023px)").matches;
+  if (!mobile) open = false;
+  els.side.classList.toggle("is-open", open);
+  if (els.sidebarBackdrop) {
+    els.sidebarBackdrop.hidden = !open;
+    els.sidebarBackdrop.classList.toggle("is-open", open);
+    els.sidebarBackdrop.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+  document.body.classList.toggle("agent-sidebar-open", open);
+}
+
 async function openChat(id) {
   stopPolling();
   state.chatId = id;
+  closeMobileSidebar();
   const detail = await api(`/api/chats/${id}`);
   if (detail.persona && VALID_PERSONAS.has(detail.persona)) state.chatPersona = detail.persona;
   syncPersonaUi();
@@ -818,6 +840,7 @@ async function openChat(id) {
 
 function newChat() {
   stopPolling();
+  closeMobileSidebar();
   state.chatId = null;
   state.doc = null;
   state.chatPersona = state.preferredPersona || "general";
@@ -1022,6 +1045,22 @@ els.box.addEventListener("keydown", (e) => {
 els.stopBtn.addEventListener("click", () => {
   clearSpeechQueue();
   if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "stop" }));
+});
+
+if (els.sidebarOpenBtn) {
+  els.sidebarOpenBtn.addEventListener("click", () => setMobileSidebarOpen(true));
+}
+if (els.sidebarCloseBtn) {
+  els.sidebarCloseBtn.addEventListener("click", () => setMobileSidebarOpen(false));
+}
+if (els.sidebarBackdrop) {
+  els.sidebarBackdrop.addEventListener("click", () => setMobileSidebarOpen(false));
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") setMobileSidebarOpen(false);
+});
+window.addEventListener("resize", () => {
+  if (window.matchMedia("(min-width: 1024px)").matches) setMobileSidebarOpen(false);
 });
 
 if (els.speakerBtn) {
