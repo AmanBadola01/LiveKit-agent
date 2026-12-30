@@ -118,7 +118,10 @@ async def chat_voice_message(
             raise HTTPException(status_code=404, detail="Chat not found")
         if await chats.is_duplicate_voice_turn(db, chat.id, body.role, text):
             return {"ok": True, "deduped": True}
-        await chats.add_message(db, chat.id, body.role, text, model="voice")
+        persona = None
+        if body.role == "assistant":
+            persona = getattr(chat, "persona", None) or "general"
+        await chats.add_message(db, chat.id, body.role, text, model="voice", persona=persona)
         await chats.touch_chat(db, chat)
     return {"ok": True}
 
@@ -136,7 +139,10 @@ async def voice_turn(body: VoiceTurnIn, x_vocari_voice_secret: str = Header(defa
             raise HTTPException(status_code=404, detail="Chat not found")
         if await chats.is_duplicate_voice_turn(db, chat.id, body.role, text):
             return {"ok": True, "deduped": True}
-        await chats.add_message(db, chat.id, body.role, text, model="voice")
+        persona = None
+        if body.role == "assistant":
+            persona = getattr(chat, "persona", None) or "general"
+        await chats.add_message(db, chat.id, body.role, text, model="voice", persona=persona)
         await chats.touch_chat(db, chat)
     return {"ok": True}
 class RagTurnIn(BaseModel):
