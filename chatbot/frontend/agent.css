@@ -56,34 +56,50 @@ body.agent-journal {
   box-shadow: 0 12px 32px rgba(14, 31, 28, 0.16);
 }
 
-.editorial-chat-list .chat-list-item {
+.editorial-chat-list {
+  gap: 2px;
+}
+.editorial-chat-list > li {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.editorial-chat-list .chat-item-btn {
-  width: 100%;
+.editorial-chat-list .chat-item-row {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px 8px 16px;
+  gap: 2px;
   border-left: 2px solid transparent;
   border-radius: 0 8px 8px 0;
+  min-height: 0;
+}
+.editorial-chat-list li.active .chat-item-row {
+  border-left-color: #a85a2a;
+  background: rgba(237, 232, 220, 0.1);
+}
+.editorial-chat-list li:hover .chat-item-row {
+  background: rgba(237, 232, 220, 0.06);
+}
+.editorial-chat-list .chat-item-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 14px;
+  border: 0;
+  border-radius: 0;
   background: transparent;
   color: rgba(237, 232, 220, 0.85);
   font-size: 14px;
+  line-height: 1.25;
   text-align: left;
   cursor: pointer;
 }
 .editorial-chat-list li.active .chat-item-btn {
-  border-left-color: #a85a2a;
-  background: rgba(237, 232, 220, 0.1);
   color: #ede8dc;
   font-weight: 500;
 }
-.editorial-chat-list .chat-item-btn:hover {
-  background: rgba(237, 232, 220, 0.06);
+.editorial-chat-list li:hover .chat-item-btn {
   color: #ede8dc;
 }
 .editorial-chat-list .chat-item-title {
@@ -99,15 +115,32 @@ body.agent-journal {
   color: #a39f93;
 }
 .editorial-chat-list .chat-del {
-  display: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-right: 4px;
   border: 0;
+  border-radius: 6px;
   background: transparent;
   color: #a39f93;
   cursor: pointer;
-  padding: 4px;
+  padding: 0;
+  opacity: 0.55;
 }
-.editorial-chat-list li:hover .chat-del {
-  display: inline-flex;
+.editorial-chat-list .chat-del:hover {
+  opacity: 1;
+  color: #ede8dc;
+  background: rgba(237, 232, 220, 0.08);
+}
+.editorial-chat-list .chat-del .material-symbols-outlined {
+  font-size: 16px;
+}
+.editorial-chat-list .chat-del svg {
+  width: 16px;
+  height: 16px;
 }
 .chat-group-label {
   font-family: "IBM Plex Mono", monospace;
