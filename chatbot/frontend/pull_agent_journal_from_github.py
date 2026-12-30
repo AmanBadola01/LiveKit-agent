@@ -15,11 +15,12 @@ def fetch(name: str) -> bytes:
     req = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json"})
     with urllib.request.urlopen(req, timeout=60) as resp:
         data = json.load(resp)
-    return base64.b64decode(data["content"])
+    raw = (data.get("content") or "").replace("\n", "").strip()
+    return base64.b64decode(raw)
 
 
 def main() -> int:
-    for name in ("agent.html", "agent.css"):
+    for name in ("agent.html", "agent.css", "app.js"):
         out = ROOT / name
         blob = fetch(name)
         out.write_bytes(blob)
