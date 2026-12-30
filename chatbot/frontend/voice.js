@@ -1,39 +1,31 @@
-/* Vocari voice: token -> LiveKit -> dispatch; transcripts via data channel + optional chat_id handoff. */
+/* Editorial voice UI — LiveKit token/dispatch, transcripts, chat handoff. */
 "use strict";
 
-const ICON_AGENT_WAVE =
-  '<svg class="tx-wave" viewBox="0 0 24 12" fill="none" aria-hidden="true"><path d="M2 6 Q4 2 6 6 T10 6 T14 6 T18 6 T22 6" stroke="#f2c14e" stroke-width="1.5"/></svg>';
-
 const els = {
-  userLine: document.getElementById("userLine"),
-  logoutBtn: document.getElementById("logoutBtn"),
-  voiceLoginLink: document.getElementById("voiceLoginLink"),
-  chatModeLink: document.getElementById("chatModeLink"),
-  voicePanel: document.getElementById("voicePanel"),
+  voiceShell: document.getElementById("voiceShell"),
   voiceLogin: document.getElementById("voiceLogin"),
-  voiceChatLine: document.getElementById("voiceChatLine"),
-  voiceStatus: document.getElementById("voiceStatus"),
-  connBadge: document.getElementById("connBadge"),
-  connLabel: document.getElementById("connLabel"),
-  wave: document.getElementById("wave"),
-  startBtn: document.getElementById("startBtn"),
-  endBtn: document.getElementById("endBtn"),
-  muteBtn: document.getElementById("muteBtn"),
-  speakerBtn: document.getElementById("speakerBtn"),
-  transcriptToggle: document.getElementById("transcriptToggle"),
-  transcriptWrap: document.getElementById("transcriptWrap"),
-  listenHint: document.getElementById("listenHint"),
-  speakHint: document.getElementById("speakHint"),
-  speakingOrb: document.getElementById("speakingOrb"),
+  voiceLoginLink: document.getElementById("voiceLoginLink"),
+  backToChatLink: document.getElementById("backToChatLink"),
+  voiceChatTitle: document.getElementById("voiceChatTitle"),
+  voiceDocBadge: document.getElementById("voiceDocBadge"),
+  voiceDocBadgeText: document.getElementById("voiceDocBadgeText"),
+  voicePersonaName: document.getElementById("voicePersonaName"),
   callTimer: document.getElementById("callTimer"),
-  voiceLog: document.getElementById("voiceLog"),
+  callStatus: document.getElementById("callStatus"),
+  liveCaption: document.getElementById("liveCaption"),
+  muteBtn: document.getElementById("muteBtn"),
+  muteIcon: document.getElementById("muteIcon"),
+  muteLabel: document.getElementById("muteLabel"),
+  endCallBtn: document.getElementById("endCallBtn"),
+  backToTextBtn: document.getElementById("backToTextBtn"),
+  transcriptScroll: document.getElementById("transcriptScroll"),
+  jumpLatestBtn: document.getElementById("jumpLatestBtn"),
   voiceMsg: document.getElementById("voiceMsg"),
+  voiceStatus: document.getElementById("voiceStatus"),
 };
 
 const state = {
   room: null,
-  levels: new Array(24).fill(0),
-  levelTimer: null,
   clockTimer: null,
   startedAt: 0,
   loginAppUrl: "",
@@ -42,8 +34,10 @@ const state = {
   speakerOn: true,
   inCall: false,
   remoteAudio: [],
-  orbMode: "listening",
+  personaName: "General Assistant",
+  liveEntry: null,
   agentSpeakTimer: null,
+  starting: false,
 };
 
 function normalizeLoginAppBase(url) {
@@ -85,13 +79,16 @@ async function api(path, opts = {}) {
   return resp.json();
 }
 
-function setConnState(mode, label) {
-  if (els.connBadge) els.connBadge.dataset.state = mode;
-  if (els.connLabel && label) els.connLabel.textContent = label;
+function setCallUiState(mode) {
+  if (els.voiceShell) els.voiceShell.dataset.callState = mode;
 }
 
 function setStatus(text) {
   if (els.voiceStatus) els.voiceStatus.textContent = text;
+}
+
+function setCallStatus(label) {
+  if (els.callStatus) els.callStatus.textContent = label;
 }
 
 function elapsedStamp() {
@@ -103,151 +100,156 @@ function elapsedStamp() {
 function formatHistoryTime(iso) {
   try {
     const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "—";
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   } catch {
     return "—";
   }
 }
 
-function setOrbState(mode) {
-  const allowed = ["listening", "thinking", "searching", "speaking", "done"];
-  const next = allowed.includes(mode) ? mode : "listening";
-  state.orbMode = next;
-  if (els.speakingOrb) els.speakingOrb.setAttribute("state", next);
+function scrollTranscriptToEnd() {
+  const box = els.transcriptScroll;
+  if (!box) return;
+  box.scrollTop = box.scrollHeight;
 }
 
-function setOrbLevel(n) {
-  if (!els.speakingOrb) return;
-  const level = Math.max(0.08, Math.min(1, Number(n) || 0.35));
-  els.speakingOrb.setAttribute("level", level.toFixed(3));
+function whoLabel(role) {
+  return role === "user" ? "You" : state.personaName;
 }
 
-function hideOrbCaptions() {
-  const el = els.speakingOrb;
-  if (!el?.shadowRoot) return;
-  const cap = el.shadowRoot.querySelector(".cap");
-  if (cap) cap.style.display = "none";
+function whoTone(role, isLive) {
+  if (isLive) return "text-copper";
+  if (role === "assistant") return "text-teal";
+  return "text-muted";
+}
+
+function finalizeLiveEntry() {
+  if (!state.liveEntry) return;
+  const entry = state.liveEntry;
+  const head = entry.querySelector("[data-tx-head]");
+  const cursor = entry.querySelector(".live-cursor");
+  if (cursor) cursor.remove();
+  entry.classList.remove("is-live");
+  entry.classList.add("is-history");
+  if (head && head.textContent.includes("· Live")) {
+    head.textContent = head.textContent.replace(/\s*·\s*Live\s*$/, "");
+  }
+  state.liveEntry = null;
+}
+
+function setLiveCaption(text) {
+  if (!els.liveCaption) return;
+  const t = (text || "").trim();
+  els.liveCaption.textContent = t ? `"${t}"` : "";
+}
+
+function upsertLiveTranscript(role, text, { isHistory = false, timeLabel = null } = {}) {
+  const normalized = role === "assistant" || role === "agent" ? "assistant" : "user";
+  let content = (text || "").trim();
+  if (normalized === "user" && /^Heard:\s*/i.test(content)) {
+    content = content.replace(/^Heard:\s*/i, "");
+  }
+  if (!content) return;
+
+  const stamp = timeLabel || (isHistory ? "—" : elapsedStamp());
+
+  if (isHistory) {
+    const article = document.createElement("article");
+    article.className = "voice-tx-entry is-history flex flex-col gap-xs pb-lg border-b border-rule";
+    const head = document.createElement("span");
+    head.className = `font-mono text-mono-label uppercase ${whoTone(normalized, false)}`;
+    head.textContent = `${whoLabel(normalized)} · ${stamp}`;
+    const body = document.createElement("p");
+    body.className = "font-sans text-transcript text-ivory/80";
+    body.textContent = content;
+    article.append(head, body);
+    els.transcriptScroll.appendChild(article);
+    return;
+  }
+
+  finalizeLiveEntry();
+
+  const article = document.createElement("article");
+  article.className = "voice-tx-entry is-live flex flex-col gap-xs";
+  article.dataset.role = normalized;
+  const head = document.createElement("span");
+  head.className = `font-mono text-mono-label uppercase ${whoTone(normalized, true)}`;
+  head.setAttribute("data-tx-head", "1");
+  head.textContent = `${whoLabel(normalized)} · ${stamp} · Live`;
+  const body = document.createElement("p");
+  body.className = "font-sans text-transcript text-ivory";
+  body.textContent = content;
+  const cursor = document.createElement("span");
+  cursor.className = "inline-block w-2 h-4 bg-copper align-middle ml-xs live-cursor";
+  cursor.setAttribute("aria-hidden", "true");
+  body.appendChild(cursor);
+  article.append(head, body);
+  els.transcriptScroll.appendChild(article);
+  state.liveEntry = article;
+  setLiveCaption(content);
+  scrollTranscriptToEnd();
+
+  if (normalized === "user") {
+    setCallStatus(state.micMuted ? "Muted" : "Listening");
+    setCallUiState("listening");
+  } else {
+    bumpAgentSpeaking();
+  }
 }
 
 function bumpAgentSpeaking(ms) {
   if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
-  setOrbState("speaking");
-  const hold = Number.isFinite(ms) ? ms : 2800;
+  setCallStatus("Speaking");
+  setCallUiState("speaking");
+  const hold = Number.isFinite(ms) ? ms : Math.min(8000, 1200 + (els.liveCaption?.textContent?.length || 0) * 8);
   state.agentSpeakTimer = setTimeout(() => {
-    if (state.inCall && state.orbMode === "speaking") setOrbState("listening");
+    if (state.inCall) {
+      setCallStatus(state.micMuted ? "Muted" : "Listening");
+      setCallUiState("listening");
+    }
     state.agentSpeakTimer = null;
   }, hold);
 }
 
-function setVizHints(who) {
-  const listen = who === "user";
-  const speak = who === "agent";
-  els.listenHint.classList.toggle("active", listen);
-  els.listenHint.classList.toggle("muted", !listen && state.inCall);
-  els.speakHint.classList.toggle("active", speak);
-  els.speakHint.classList.toggle("muted", !speak && state.inCall);
-  if (!state.inCall) {
-    els.listenHint.classList.remove("active", "muted");
-    els.speakHint.classList.remove("active", "muted");
-    setOrbState("listening");
-    setOrbLevel(0.35);
-  } else if (speak) {
-    bumpAgentSpeaking();
-  } else if (listen) {
-    if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
-    setOrbState("listening");
-  }
-}
-
-function addTranscript(role, text, timeLabel, isHistory) {
+async function persistTurn(role, text) {
+  if (!state.chatId) return;
+  let content = (text || "").trim();
+  if (!content) return;
   const normalized = role === "assistant" || role === "agent" ? "assistant" : "user";
-  const stamp = timeLabel || (isHistory ? "—" : elapsedStamp());
-  const card = document.createElement("article");
-  card.className = `tx-card ${normalized}`;
-
-  const head = document.createElement("div");
-  head.className = "tx-head";
-  const who = document.createElement("span");
-  who.className = `tx-who ${normalized === "user" ? "user" : "agent"}`;
-  who.textContent =
-    normalized === "user" ? `User • ${stamp}` : `Vocari Agent • ${stamp}`;
-  head.appendChild(who);
-  if (normalized === "assistant") head.insertAdjacentHTML("beforeend", ICON_AGENT_WAVE);
-
-  const body = document.createElement("p");
-  body.className = "tx-body";
-  body.textContent = text;
-
-  card.append(head, body);
-  els.voiceLog.appendChild(card);
-  card.scrollIntoView({ block: "end", behavior: "smooth" });
-  if (!isHistory) setVizHints(normalized === "user" ? "user" : "agent");
-}
-
-function addLog(role, text) {
-  let content = text;
-  if (role === "user" && /^Heard:\s*/i.test(text)) content = text.replace(/^Heard:\s*/i, "");
-  addTranscript(role, content, null, false);
-}
-
-function drawWave() {
-  if (!els.wave) return;
-  const ctx = els.wave.getContext("2d");
-  const W = els.wave.width;
-  const H = els.wave.height;
-  ctx.clearRect(0, 0, W, H);
-  const n = state.levels.length;
-  const bw = W / n;
-  for (let i = 0; i < n; i++) {
-    const h = Math.max(2, state.levels[i] * H);
-    const grad = ctx.createLinearGradient(0, H - h, 0, H);
-    grad.addColorStop(0, "#ffd35c");
-    grad.addColorStop(1, "#5b8cff");
-    ctx.fillStyle = grad;
-    ctx.fillRect(i * bw + 1, H - h, bw - 2, h);
+  if (normalized === "user" && /^Heard:\s*/i.test(content)) {
+    content = content.replace(/^Heard:\s*/i, "");
+  }
+  try {
+    await api(`/api/chats/${state.chatId}/voice-message`, {
+      method: "POST",
+      body: JSON.stringify({ role: normalized, content }),
+    });
+  } catch (e) {
+    console.warn("voice-message:", e);
   }
 }
 
-function startMeters() {
-  stopMeters();
-  state.levelTimer = setInterval(() => {
-    let level = 0;
-    try {
-      level = (state.room && state.room.localParticipant.audioLevel) || 0;
-    } catch {
-      level = 0;
-    }
-    const mic = Math.min(1, level);
-    state.levels.push(mic);
-    state.levels.shift();
-    drawWave();
-    if (state.inCall && state.orbMode === "listening") {
-      setOrbLevel(0.15 + mic * 0.85);
-    }
-  }, 100);
+function onTranscript(role, text, opts) {
+  upsertLiveTranscript(role, text, opts);
+  if (!opts?.isHistory) void persistTurn(role, text);
+}
+
+function startClock() {
+  stopClock();
   state.clockTimer = setInterval(() => {
     if (els.callTimer) els.callTimer.textContent = elapsedStamp();
   }, 1000);
 }
 
-function stopMeters() {
-  if (state.levelTimer) clearInterval(state.levelTimer);
+function stopClock() {
   if (state.clockTimer) clearInterval(state.clockTimer);
-  state.levelTimer = null;
   state.clockTimer = null;
 }
 
 function setInCallUi(active) {
   state.inCall = active;
-  els.startBtn.hidden = active;
-  els.endBtn.hidden = !active;
-  els.muteBtn.disabled = !active;
-  els.speakerBtn.disabled = !active;
-  if (!active) {
-    els.callTimer.textContent = "00:00";
-    setConnState("idle", "Ready");
-    setVizHints(null);
-  }
+  if (els.muteBtn) els.muteBtn.disabled = !active;
+  if (!active && els.callTimer) els.callTimer.textContent = "00:00";
 }
 
 function voiceTokenBody() {
@@ -260,29 +262,62 @@ function dispatchBody(room) {
   return JSON.stringify(payload);
 }
 
-async function loadChatHistory() {
-  if (!state.chatId) return;
+async function loadPersonasMap() {
+  try {
+    const list = await api("/api/personas");
+    return Object.fromEntries(list.map((p) => [p.id, p.name]));
+  } catch {
+    return {};
+  }
+}
+
+async function loadHeaderAndHistory() {
+  const personaMap = await loadPersonasMap();
+  if (!state.chatId) {
+    if (els.voiceChatTitle) els.voiceChatTitle.textContent = "Voice call";
+    return;
+  }
   try {
     const detail = await api(`/api/chats/${state.chatId}`);
-    for (const m of detail.messages) {
-      const t = m.created_at ? formatHistoryTime(m.created_at) : "—";
-      addTranscript(m.role, m.content, t, true);
+    const title = detail.title || "Conversation";
+    if (els.voiceChatTitle) els.voiceChatTitle.textContent = title;
+    const pid = detail.persona || "general";
+    state.personaName = personaMap[pid] || "General Assistant";
+    if (els.voicePersonaName) els.voicePersonaName.textContent = state.personaName;
+
+    const docs = await api(`/api/chats/${state.chatId}/documents`).catch(() => []);
+    const ready = Array.isArray(docs) ? docs.find((d) => d.status === "ready") : null;
+    if (ready && els.voiceDocBadge && els.voiceDocBadgeText) {
+      const pages = ready.page_count ? `${ready.page_count} pages` : "ready";
+      els.voiceDocBadgeText.textContent = `Document-backed · ${pages}`;
+      els.voiceDocBadge.hidden = false;
+    } else if (els.voiceDocBadge) {
+      els.voiceDocBadge.hidden = true;
     }
+
+    for (const m of detail.messages || []) {
+      const t = m.created_at ? formatHistoryTime(m.created_at) : "—";
+      onTranscript(m.role, m.content, { isHistory: true, timeLabel: t });
+    }
+    scrollTranscriptToEnd();
   } catch (e) {
-    console.warn("Chat history load failed:", e);
+    console.warn("chat load failed:", e);
   }
 }
 
 async function startCall() {
+  if (state.starting || state.inCall) return;
   if (typeof LivekitClient === "undefined") {
-    els.voiceMsg.textContent = "Voice library failed to load. Check your connection and reload.";
+    els.voiceMsg.textContent = "Voice library failed to load. Reload the page.";
     return;
   }
+  state.starting = true;
   els.voiceMsg.textContent = "";
-  els.startBtn.disabled = true;
-  setConnState("connecting", "Connecting");
-  setOrbState("searching");
+  setCallStatus("Connecting");
+  setCallUiState("connecting");
   setStatus("Getting a room...");
+  if (els.muteBtn) els.muteBtn.disabled = true;
+
   try {
     const tokenOpts = { method: "POST" };
     const body = voiceTokenBody();
@@ -306,64 +341,62 @@ async function startCall() {
     livekit.on(LivekitClient.RoomEvent.DataReceived, (payload) => {
       try {
         const msg = JSON.parse(new TextDecoder().decode(payload));
-        if (msg.type === "heard") addLog("user", msg.text || "");
-        else if (msg.type === "reply") addLog("assistant", msg.text || "");
+        if (msg.type === "heard") onTranscript("user", msg.text || "");
+        else if (msg.type === "reply") onTranscript("assistant", msg.text || "");
       } catch {
-        /* ignore malformed data */
+        /* ignore */
       }
     });
-    livekit.on(LivekitClient.RoomEvent.Disconnected, () => endCall("Call ended."));
+    livekit.on(LivekitClient.RoomEvent.Disconnected, () => endCall({ navigate: false, status: "Call ended." }));
 
     setStatus("Connecting...");
     await livekit.connect(url, token);
     await livekit.localParticipant.setMicrophoneEnabled(!state.micMuted);
-    setStatus("Vocari is joining...");
-    setOrbState("thinking");
+    setStatus("Joining Vocari...");
+    setCallStatus("Joining");
     await api("/api/voice/dispatch", { method: "POST", body: dispatchBody(room) });
 
     state.startedAt = Date.now();
-    setConnState("live", "Connected");
-    setOrbState("listening");
-    setStatus("Live — speak now.");
     setInCallUi(true);
-    els.startBtn.disabled = false;
-    startMeters();
+    if (els.muteBtn) els.muteBtn.disabled = false;
+    setCallStatus(state.micMuted ? "Muted" : "Listening");
+    setCallUiState("listening");
+    setStatus("Live — speak now.");
+    startClock();
   } catch (e) {
     els.voiceMsg.textContent = e.message;
-    setOrbState("listening");
-    setOrbLevel(0.35);
-    setStatus("Press Start call and speak.");
-    setConnState("idle", "Ready");
-    els.startBtn.disabled = false;
+    setCallStatus("Unavailable");
+    setCallUiState("idle");
+    setStatus("Could not start call.");
     setInCallUi(false);
     if (state.room) {
       state.room.disconnect();
       state.room = null;
     }
+  } finally {
+    state.starting = false;
   }
 }
 
-function endCall(status) {
-  stopMeters();
+function endCall({ navigate = false, status } = {}) {
+  stopClock();
   if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
   state.agentSpeakTimer = null;
-  setOrbState("listening");
-  setOrbLevel(0.35);
+  finalizeLiveEntry();
   if (state.room) {
     state.room.disconnect();
     state.room = null;
   }
   state.remoteAudio = [];
   setInCallUi(false);
+  setCallUiState("idle");
+  setCallStatus("Ended");
+  setLiveCaption("");
   setStatus(status || "Call ended.");
+  if (navigate) window.location.href = chatPageHref();
 }
 
 async function boot() {
-  drawWave();
-  if (customElements?.whenDefined) {
-  if (customElements.get("speaking-orb")) hideOrbCaptions();
-  else customElements.whenDefined("speaking-orb").then(hideOrbCaptions);
-  }
   try {
     const cfg = await fetch("/api/config").then((r) => r.json());
     state.loginAppUrl = cfg.loginAppUrl || "";
@@ -377,51 +410,49 @@ async function boot() {
   } catch {
     state.chatId = "";
   }
-  if (els.chatModeLink) els.chatModeLink.href = chatPageHref();
-  if (els.voiceChatLine) {
-    els.voiceChatLine.textContent = state.chatId
-      ? "Continuing this chat — voice turns will save to it."
-      : "Open a chat in text mode first to link voice turns to that thread.";
-  }
+  const back = chatPageHref();
+  if (els.backToChatLink) els.backToChatLink.href = back;
 
   try {
-    const me = await api("/api/auth/me");
-    els.userLine.textContent = me.user.email || "";
-    els.logoutBtn.hidden = false;
+    await api("/api/auth/me");
     els.voiceLogin.hidden = true;
-    els.voicePanel.hidden = false;
-    await loadChatHistory();
+    els.voiceShell.hidden = false;
+    await loadHeaderAndHistory();
+    await startCall();
   } catch {
-    els.voicePanel.hidden = true;
+    els.voiceShell.hidden = true;
     els.voiceLogin.hidden = false;
   }
 }
 
-els.logoutBtn.addEventListener("click", async () => {
-  await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
-  window.location.href = loginAppHref("/login");
-});
+function leaveToChat() {
+  endCall({ navigate: true });
+}
 
-els.startBtn.addEventListener("click", startCall);
-els.endBtn.addEventListener("click", () => endCall());
-
-els.muteBtn.addEventListener("click", async () => {
+els.muteBtn?.addEventListener("click", async () => {
   if (!state.room) return;
   state.micMuted = !state.micMuted;
   await state.room.localParticipant.setMicrophoneEnabled(!state.micMuted);
-  els.muteBtn.classList.toggle("muted-active", state.micMuted);
+  els.muteBtn.setAttribute("aria-pressed", String(state.micMuted));
+  if (els.muteIcon) els.muteIcon.textContent = state.micMuted ? "mic_off" : "mic";
+  if (els.muteLabel) els.muteLabel.textContent = state.micMuted ? "Unmute" : "Mute";
+  if (state.inCall) {
+    setCallStatus(state.micMuted ? "Muted" : "Listening");
+    setCallUiState(state.micMuted ? "idle" : "listening");
+  }
 });
 
-els.speakerBtn.addEventListener("click", () => {
-  state.speakerOn = !state.speakerOn;
-  for (const el of state.remoteAudio) el.volume = state.speakerOn ? 1 : 0;
-  els.speakerBtn.classList.toggle("muted-active", !state.speakerOn);
+els.endCallBtn?.addEventListener("click", () => endCall({ navigate: true }));
+els.backToTextBtn?.addEventListener("click", leaveToChat);
+els.backToChatLink?.addEventListener("click", (e) => {
+  if (!state.inCall) return;
+  e.preventDefault();
+  leaveToChat();
 });
 
-els.transcriptToggle.addEventListener("click", () => {
-  const on = els.transcriptToggle.getAttribute("aria-pressed") !== "true";
-  els.transcriptToggle.setAttribute("aria-pressed", on ? "true" : "false");
-  els.transcriptWrap.classList.toggle("collapsed", !on);
+els.jumpLatestBtn?.addEventListener("click", () => {
+  const target = state.liveEntry || els.transcriptScroll?.lastElementChild;
+  target?.scrollIntoView({ behavior: "smooth", block: "end" });
 });
 
 boot();
