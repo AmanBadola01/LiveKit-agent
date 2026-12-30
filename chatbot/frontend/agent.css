@@ -24,7 +24,17 @@ body.agent-journal {
   overflow: hidden;
 }
 #chatPanel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+.agent-workspace-row nav[aria-label="Conversation history"] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
 }
 [hidden] {
   display: none !important;
