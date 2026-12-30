@@ -44,7 +44,18 @@ const state = {
   ttsAudio: null,
   ttsOrder: 0,
   ttsWarnedOnce: false,
+  preferredPersona: null,
 };
+
+const VALID_PERSONAS = new Set(["general", "support", "technical", "sales"]);
+
+function readPreferredPersona() {
+  try {
+    const p = new URLSearchParams(window.location.search).get("persona");
+    if (p && VALID_PERSONAS.has(p.trim().toLowerCase())) return p.trim().toLowerCase();
+  } catch { /* ignore */ }
+  return null;
+}
 
 const SPEAKER_KEY = "vocari_speaker_on";
 
@@ -396,7 +407,9 @@ async function uploadDoc(file) {
   els.chatMsg.textContent = "";
   try {
     if (!state.chatId) {
-      const chat = await api("/api/chats", { method: "POST", body: JSON.stringify({}) });
+      const body = {};
+      if (state.preferredPersona) body.persona = state.preferredPersona;
+      const chat = await api("/api/chats", { method: "POST", body: JSON.stringify(body) });
       state.chatId = chat.id;
       await refreshList();
     }
@@ -599,11 +612,26 @@ async function showApp(user) {
   loadSpeakerPref();
   connectWs();
   await refreshList();
+  state.preferredPersona = readPreferredPersona();
   const q = new URLSearchParams(window.location.search).get("chat_id");
   if (q) {
     try {
       await openChat(q);
     } catch {
+      newChat();
+    }
+  } else if (state.preferredPersona) {
+    try {
+      const chat = await api("/api/chats", {
+        method: "POST",
+        body: JSON.stringify({ persona: state.preferredPersona, title: "New chat" }),
+      });
+      state.chatId = chat.id;
+      await refreshList();
+      updateEmptyHint();
+      updateVoiceLink();
+    } catch (e) {
+      els.chatMsg.textContent = e.message || "Could not start chat";
       newChat();
     }
   } else {
