@@ -364,3 +364,44 @@ body.agent-journal {
   font-size: 14px;
   margin-top: 12px;
 }
+
+.composer-foot {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.composer-upload {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.composer-upload[hidden] {
+  display: none !important;
+}
+.composer-upload-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.composer-upload-label,
+.composer-upload-pct {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #626a65;
+}
+.composer-upload-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: rgba(14, 31, 28, 0.12);
+  overflow: hidden;
+}
+.composer-upload-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: inherit;
+  background: #0f5c56;
+  transition: width 0.12s ease-out;
+}
