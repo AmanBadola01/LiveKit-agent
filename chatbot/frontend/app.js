@@ -40,6 +40,10 @@ const els = {
   userNameLine: document.getElementById("userNameLine"),
   userAvatar: document.getElementById("userAvatar"),
   composerDocChip: document.getElementById("composerDocChip"),
+  composerUpload: document.getElementById("composerUpload"),
+  composerUploadFill: document.getElementById("composerUploadFill"),
+  composerUploadPct: document.getElementById("composerUploadPct"),
+  composerUploadTrack: document.querySelector("#composerUpload .composer-upload-track"),
   micBtn: document.getElementById("micBtn"),
 };
 
@@ -133,17 +137,53 @@ function syncDocMetaLabel() {
 }
 
 function syncComposerDocChip() {
-  if (!EDITORIAL || !els.composerDocChip) return;
-  const doc = state.doc;
-  const nameEl = els.composerDocChip.querySelector(".composer-chip-name");
-  if (doc && (doc.status === "ready" || doc.status === "processing" || doc.status === "uploading")) {
-    els.composerDocChip.hidden = false;
-    const label = (doc.filename || "document.pdf").toLowerCase();
-    if (nameEl) nameEl.textContent = label;
-  } else {
-    els.composerDocChip.hidden = true;
-    if (nameEl) nameEl.textContent = "";
+  if (!EDITORIAL) return;
+  if (els.composerDocChip) els.composerDocChip.hidden = true;
+}
+
+function setComposerUploadProgress(pct) {
+  if (!EDITORIAL || !els.composerUpload) return;
+  if (pct == null || pct < 0) {
+    els.composerUpload.hidden = true;
+    if (els.composerUploadTrack) els.composerUploadTrack.setAttribute("aria-valuenow", "0");
+    return;
   }
+  const n = Math.min(100, Math.max(0, Math.round(pct)));
+  els.composerUpload.hidden = false;
+  if (els.composerUploadFill) els.composerUploadFill.style.width = `${n}%`;
+  if (els.composerUploadPct) els.composerUploadPct.textContent = `${n}%`;
+  if (els.composerUploadTrack) els.composerUploadTrack.setAttribute("aria-valuenow", String(n));
+}
+
+function postFormUpload(url, form, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", url);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = (e) => {
+      if (!onProgress) return;
+      if (e.lengthComputable && e.total > 0) {
+        onProgress(Math.min(100, Math.round((e.loaded / e.total) * 100)));
+      }
+    };
+    xhr.onload = () => {
+      let body = null;
+      try {
+        body = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+      } catch {
+        reject(new Error("Invalid upload response"));
+        return;
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(body);
+        return;
+      }
+      const detail = (body && body.detail) || `Upload failed (${xhr.status})`;
+      reject(new Error(detail));
+    };
+    xhr.onerror = () => reject(new Error("Upload failed"));
+    xhr.send(form);
+  });
 }
 
 const PERSONA_BTN_ACTIVE =
@@ -667,19 +707,24 @@ async function uploadDoc(file) {
     }
     const form = new FormData();
     form.append("file", file, file.name);
-    const resp = await fetch(`/api/chats/${state.chatId}/documents`, {
-      method: "POST",
-      credentials: "same-origin",
-      body: form,
-    });
-    if (!resp.ok) {
-      const body = await resp.json().catch(() => ({}));
-      throw new Error(body.detail || `Upload failed (${resp.status})`);
+    const uploadUrl = `/api/chats/${state.chatId}/documents`;
+    if (EDITORIAL) {
+      setComposerUploadProgress(0);
+      state.doc = await postFormUpload(uploadUrl, form, setComposerUploadProgress);
+      setComposerUploadProgress(100);
+      window.setTimeout(() => setComposerUploadProgress(-1), 350);
+    } else {
+      const resp = await fetch(uploadUrl, { method: "POST", credentials: "same-origin", body: form });
+      if (!resp.ok) {
+        const body = await resp.json().catch(() => ({}));
+        throw new Error(body.detail || `Upload failed (${resp.status})`);
+      }
+      state.doc = await resp.json();
     }
-    state.doc = await resp.json();
     renderDoc();
     if (state.doc.status === "processing") pollDoc(state.chatId, state.doc.id);
   } catch (e) {
+    setComposerUploadProgress(-1);
     els.chatMsg.textContent = e.message;
   } finally {
     els.fileInput.value = "";
