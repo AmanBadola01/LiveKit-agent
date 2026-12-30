@@ -117,17 +117,19 @@
       </aside>
 
       <div class="agent-main-col flex-1 min-w-0 flex flex-col bg-paper min-h-0 overflow-hidden">
-        <header class="px-3xl pt-2xl pb-xl border-b border-rule flex items-end justify-between gap-xl shrink-0">
-          <div class="flex flex-col gap-xs min-w-0 flex-1">
-            <span id="chatDocMeta" class="font-mono text-mono-label uppercase text-muted">TEXT THREAD</span>
-            <h1 id="chatTitle" class="font-serif text-chat-title text-ink-text truncate">New conversation</h1>
-            <div id="docArea" class="doc-header-area flex items-center gap-sm pt-xs min-h-[20px]"></div>
-          </div>
-          <div class="flex items-center gap-md shrink-0">
-            <div id="persona-stack" class="flex items-center -space-x-2" role="group" aria-label="Active persona"></div>
-            <div class="flex flex-col">
-              <span class="font-mono text-mono-label uppercase text-muted">Persona</span>
-              <span id="activePersonaName" class="font-sans text-sm font-semibold text-ink-text">General Assistant</span>
+        <header class="px-3xl pt-2xl pb-xl border-b border-rule shrink-0">
+          <div class="agent-doc-header max-w-[1020px] w-full flex items-end justify-between gap-xl">
+            <div class="flex flex-col gap-xs min-w-0 flex-1 max-w-[700px]">
+              <span id="chatDocMeta" class="font-mono text-mono-label uppercase text-muted">TEXT THREAD</span>
+              <h1 id="chatTitle" class="font-serif text-chat-title text-ink-text truncate">New conversation</h1>
+              <div id="docArea" class="doc-header-area flex items-center gap-sm pt-xs min-h-[20px]"></div>
+            </div>
+            <div class="flex items-center gap-md shrink-0">
+              <div id="persona-stack" class="flex items-center -space-x-2" role="group" aria-label="Active persona"></div>
+              <div class="flex flex-col">
+                <span class="font-mono text-mono-label uppercase text-muted">Persona</span>
+                <span id="activePersonaName" class="font-sans text-sm font-semibold text-ink-text">General Assistant</span>
+              </div>
             </div>
           </div>
         </header>
