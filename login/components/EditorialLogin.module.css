@@ -389,3 +389,52 @@
   font-size: 14px;
   line-height: 1.45;
 }
+
+/* Signup: extra fields in one viewport */
+.formInnerCompact {
+  gap: clamp(8px, 1.2vh, 14px);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkRow input[type="checkbox"] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  border-radius: 4px;
+}
+
+.checkText {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.checkEmphasis {
+  color: var(--ink-text);
+  text-decoration: underline;
+}
+
+.success {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #9fd4b8;
+  background: #eef8f2;
+  color: #1e5a3c;
+  font-size: 14px;
+  line-height: 1.45;
+}
