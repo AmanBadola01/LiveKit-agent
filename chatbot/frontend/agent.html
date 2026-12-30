@@ -54,27 +54,51 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/agent.css?v=journal-15" />
+  <link rel="stylesheet" href="/agent.css?v=journal-16" />
+  <link rel="stylesheet" href="/editorial-responsive.css?v=er-2" />
 </head>
 <body class="agent-journal bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
-  <div id="layout" class="agent-shell h-screen max-h-screen flex flex-col bg-paper overflow-hidden" hidden>
+  <div id="layout" class="agent-shell bg-paper overflow-hidden" hidden>
 
     <div id="sidebarBackdrop" class="agent-sidebar-backdrop" hidden aria-hidden="true"></div>
 
-    <nav aria-label="Primary navigation" class="agent-top-nav sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10 px-md sm:px-xl py-md flex items-center justify-between gap-md sm:gap-xl shrink-0">
-      <a href="/index.html" class="flex items-baseline gap-sm min-w-0">
-        <span class="font-serif text-question text-ivory tracking-tight">Vocari</span>
-        <span class="font-mono text-mono-label uppercase text-ivory-muted hidden sm:inline">Journal</span>
-      </a>
-      <div class="agent-nav-links hidden lg:flex items-center gap-xl">
-        <a href="/index.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Home</a>
-        <a href="/agent.html" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Agent</a>
-        <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
-        <a href="/about.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">About</a>
-      </div>
-    </nav>
+    <header class="agent-chrome">
+      <nav aria-label="Primary navigation" class="agent-top-nav bg-ink text-ivory border-b border-ivory/10 px-md sm:px-xl lg:px-3xl py-md flex items-center justify-between gap-md shrink-0">
+        <a href="/index.html" class="flex items-baseline gap-sm min-w-0">
+          <span class="font-serif text-question text-ivory tracking-tight">Vocari</span>
+          <span class="font-mono text-mono-label uppercase text-ivory-muted hidden sm:inline">Journal</span>
+        </a>
+        <button type="button" id="siteNavToggle" class="site-nav-toggle agent-site-nav-toggle" aria-expanded="false" aria-controls="siteNavDrawer" aria-label="Open menu">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+        <div class="agent-nav-links items-center gap-xl">
+          <a href="/index.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Home</a>
+          <a href="/agent.html" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Agent</a>
+          <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
+          <a href="/about.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">About</a>
+        </div>
+      </nav>
+      <div id="siteNavBackdrop" class="site-nav-backdrop agent-site-nav-backdrop" hidden></div>
+      <aside id="siteNavDrawer" class="site-nav-drawer agent-site-nav-drawer" hidden aria-label="Mobile navigation">
+        <div class="site-nav-drawer-head">
+          <span class="font-mono text-mono-label uppercase text-ivory-muted">Menu</span>
+          <button type="button" id="siteNavClose" class="site-nav-toggle" aria-label="Close menu">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <a href="/index.html">Home</a>
+        <a href="/agent.html" aria-current="page">Agent</a>
+        <a href="/personas.html">Personas</a>
+        <a href="/about.html">About</a>
+        <span id="siteNavUserLine" class="site-nav-user" aria-live="polite"></span>
+        <button type="button" id="siteNavLogout" class="site-nav-logout" hidden>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          Sign out
+        </button>
+      </aside>
+    </header>
 
-    <div class="agent-workspace-row flex flex-1 min-h-0 bg-paper overflow-hidden">
+    <div class="agent-workspace-row flex min-h-0 bg-paper overflow-hidden">
       <aside id="side" class="agent-sidebar w-[260px] shrink-0 bg-ink text-ivory flex flex-col justify-between border-r border-ivory/10 min-h-0 h-full overflow-hidden" aria-label="Conversation sidebar">
         <div class="p-xl flex flex-col gap-xl flex-1 min-h-0 overflow-hidden">
           <div class="flex items-center justify-between px-xs shrink-0 gap-sm">
@@ -174,5 +198,7 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=journal-14"></script>
+  <div id="userToastRoot" class="user-toast-root" hidden></div>
+  <script src="/editorial-nav.js?v=er-2"></script>
+  <script src="/app.js?v=journal-16"></script>
 </body></html>
