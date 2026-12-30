@@ -38,6 +38,9 @@ const state = {
   liveEntry: null,
   agentSpeakTimer: null,
   starting: false,
+  syncTranscription: false,
+  persistKeys: new Set(),
+  assistantUiKeys: new Set(),
 };
 
 function normalizeLoginAppBase(url) {
@@ -143,6 +146,125 @@ function setLiveCaption(text) {
   els.liveCaption.textContent = t ? `"${t}"` : "";
 }
 
+function persistKey(role, text) {
+  const body = (text || "").trim().toLowerCase();
+  return `${role}:${body}`;
+}
+
+function markPersisted(role, text) {
+  state.persistKeys.add(persistKey(role, text));
+}
+
+function alreadyPersisted(role, text) {
+  return state.persistKeys.has(persistKey(role, text));
+}
+
+function participantIdentity(participantInfo) {
+  if (!participantInfo) return "";
+  if (typeof participantInfo === "string") return participantInfo;
+  return participantInfo.identity || "";
+}
+
+function transcriptionRole(room, participantInfo) {
+  const id = participantIdentity(participantInfo);
+  if (id && id === room.localParticipant.identity) return "user";
+  return "assistant";
+}
+
+function ensureLiveEntry(role) {
+  const normalized = role === "user" ? "user" : "assistant";
+  if (state.liveEntry && state.liveEntry.dataset.role === normalized) return;
+  finalizeLiveEntry();
+
+  const article = document.createElement("article");
+  article.className = "voice-tx-entry is-live flex flex-col gap-xs";
+  article.dataset.role = normalized;
+  const head = document.createElement("span");
+  head.className = `font-mono text-mono-label uppercase ${whoTone(normalized, true)}`;
+  head.setAttribute("data-tx-head", "1");
+  head.textContent = `${whoLabel(normalized)} · ${elapsedStamp()} · Live`;
+  const body = document.createElement("p");
+  body.className = "font-sans text-transcript text-ivory";
+  const cursor = document.createElement("span");
+  cursor.className = "inline-block w-2 h-4 bg-copper align-middle ml-xs live-cursor";
+  cursor.setAttribute("aria-hidden", "true");
+  body.appendChild(cursor);
+  article.append(head, body);
+  els.transcriptScroll.appendChild(article);
+  state.liveEntry = article;
+}
+
+function setLiveEntryText(text, { showCursor = true } = {}) {
+  if (!state.liveEntry) return;
+  const body = state.liveEntry.querySelector("p");
+  if (!body) return;
+  const cursor = body.querySelector(".live-cursor");
+  body.textContent = text;
+  if (showCursor) {
+    const c =
+      cursor ||
+      (() => {
+        const el = document.createElement("span");
+        el.className = "inline-block w-2 h-4 bg-copper align-middle ml-xs live-cursor";
+        el.setAttribute("aria-hidden", "true");
+        return el;
+      })();
+    body.appendChild(c);
+  } else if (cursor) {
+    cursor.remove();
+  }
+}
+
+function onSyncedTranscript(role, text, { isFinal = false } = {}) {
+  const normalized = role === "user" ? "user" : "assistant";
+  const content = (text || "").trim();
+  if (!content) return;
+
+  ensureLiveEntry(normalized);
+  setLiveEntryText(content, { showCursor: !isFinal });
+  setLiveCaption(content);
+  scrollTranscriptToEnd();
+
+  if (normalized === "assistant") {
+    setCallStatus("Speaking");
+    setCallUiState("speaking");
+    if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
+  } else {
+    setCallStatus(state.micMuted ? "Muted" : "Listening");
+    setCallUiState("listening");
+  }
+
+  if (isFinal) {
+    state.assistantUiKeys.add(persistKey(normalized, content));
+    finalizeLiveEntry();
+    if (!alreadyPersisted(normalized, content)) {
+      markPersisted(normalized, content);
+      void persistTurn(normalized, content);
+    }
+    if (normalized === "assistant") bumpAgentSpeaking();
+  }
+}
+
+function attachSyncedTranscription(room) {
+  if (!room || typeof room.registerTextStreamHandler !== "function") {
+    state.syncTranscription = false;
+    return;
+  }
+  state.syncTranscription = true;
+  room.registerTextStreamHandler("lk.transcription", async (reader, participantInfo) => {
+    let message = "";
+    try {
+      message = await reader.readAll();
+    } catch {
+      return;
+    }
+    const attrs = reader?.info?.attributes || {};
+    const isFinal = attrs["lk.transcription_final"] === "true";
+    const role = transcriptionRole(room, participantInfo);
+    onSyncedTranscript(role, message, { isFinal });
+  });
+}
+
 function upsertLiveTranscript(role, text, { isHistory = false, timeLabel = null } = {}) {
   const normalized = role === "assistant" || role === "agent" ? "assistant" : "user";
   let content = (text || "").trim();
@@ -219,6 +341,8 @@ async function persistTurn(role, text) {
   if (normalized === "user" && /^Heard:\s*/i.test(content)) {
     content = content.replace(/^Heard:\s*/i, "");
   }
+  if (alreadyPersisted(normalized, content)) return;
+  markPersisted(normalized, content);
   try {
     await api(`/api/chats/${state.chatId}/voice-message`, {
       method: "POST",
@@ -232,6 +356,34 @@ async function persistTurn(role, text) {
 function onTranscript(role, text, opts) {
   upsertLiveTranscript(role, text, opts);
   if (!opts?.isHistory) void persistTurn(role, text);
+}
+
+function onDataChannelLine(type, text) {
+  let content = (text || "").trim();
+  if (!content) return;
+  if (type === "heard") {
+    if (state.syncTranscription) {
+      if (!alreadyPersisted("user", content)) void persistTurn("user", content);
+      return;
+    }
+    onTranscript("user", content);
+    return;
+  }
+  if (type === "reply" || type === "reply_live") {
+    const key = persistKey("assistant", content);
+    if (state.syncTranscription) {
+      if (!alreadyPersisted("assistant", content)) void persistTurn("assistant", content);
+      if (state.assistantUiKeys.has(key) || (state.liveEntry && state.liveEntry.textContent?.includes(content))) {
+        return;
+      }
+      if (type === "reply_live") {
+        onSyncedTranscript("assistant", content, { isFinal: false });
+        return;
+      }
+      return;
+    }
+    onTranscript("assistant", content);
+  }
 }
 
 function startClock() {
@@ -327,6 +479,9 @@ async function startCall() {
     const livekit = new LivekitClient.Room({ adaptiveStream: true, dynacast: true });
     state.room = livekit;
     state.remoteAudio = [];
+    state.persistKeys = new Set();
+    state.assistantUiKeys = new Set();
+    attachSyncedTranscription(livekit);
 
     livekit.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
       if (track.kind === LivekitClient.Track.Kind.Audio) {
@@ -341,8 +496,10 @@ async function startCall() {
     livekit.on(LivekitClient.RoomEvent.DataReceived, (payload) => {
       try {
         const msg = JSON.parse(new TextDecoder().decode(payload));
-        if (msg.type === "heard") onTranscript("user", msg.text || "");
-        else if (msg.type === "reply") onTranscript("assistant", msg.text || "");
+        if (msg.type === "heard") onDataChannelLine("heard", msg.text || "");
+        else if (msg.type === "reply" || msg.type === "reply_live") {
+          onDataChannelLine(msg.type, msg.text || "");
+        }
       } catch {
         /* ignore */
       }
