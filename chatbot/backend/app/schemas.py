@@ -11,11 +11,13 @@ class LoginIn(BaseModel):
 
 class ChatCreate(BaseModel):
     title: str | None = None
+    persona: str | None = None
 
 
 class ChatOut(BaseModel):
     id: str
     title: str
+    persona: str | None = None
     created_at: datetime
     updated_at: datetime
 
