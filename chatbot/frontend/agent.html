@@ -53,7 +53,7 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/agent.css?v=journal-6" />
+  <link rel="stylesheet" href="/agent.css?v=journal-7" />
 </head>
 <body class="agent-journal bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
   <div id="layout" class="agent-shell h-screen max-h-screen flex flex-col bg-paper overflow-hidden" hidden>
@@ -142,19 +142,14 @@
           </div>
         </main>
 
-        <div class="px-3xl pb-xl pt-md bg-paper shrink-0 border-t border-rule/30">
+        <div class="composer-foot px-3xl pb-xl pt-md bg-transparent shrink-0 border-t border-transparent">
           <div class="max-w-[700px]">
             <form id="composer" class="rounded-lg bg-ink text-ivory dock-shadow px-lg py-md flex items-center gap-md border border-ivory/10">
               <button type="button" id="attachBtn" class="inline-flex items-center justify-center w-9 h-9 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" aria-label="Attach PDF">
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">attach_file</span>
               </button>
               <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
-              <div class="flex-1 min-w-0 flex items-center gap-sm">
-                <span id="composerDocChip" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-ivory/10 text-ivory border border-ivory/15 shrink-0 max-w-[45%]" hidden>
-                  <span class="font-mono text-mono-label lowercase truncate composer-chip-name"></span>
-                </span>
-                <textarea id="box" rows="1" maxlength="4000" placeholder="Ask about your document…" aria-label="Ask about your document" class="flex-1 min-w-0 bg-transparent border-0 p-xs font-sans text-sm text-ivory placeholder:text-ivory-muted resize-none focus:ring-0 focus:outline-none max-h-32"></textarea>
-              </div>
+              <textarea id="box" rows="1" maxlength="4000" placeholder="Ask about your document…" aria-label="Ask about your document" class="flex-1 min-w-0 bg-transparent border-0 p-xs font-sans text-sm text-ivory placeholder:text-ivory-muted resize-none focus:ring-0 focus:outline-none max-h-32"></textarea>
               <button id="sendBtn" type="submit" class="inline-flex items-center justify-center w-9 h-9 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" aria-label="Send message">
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_upward</span>
               </button>
@@ -164,10 +159,19 @@
               </a>
               <button type="button" id="micBtn" hidden tabindex="-1" aria-hidden="true"></button>
             </form>
+            <div id="composerUpload" class="composer-upload" hidden aria-live="polite">
+              <div class="composer-upload-head">
+                <span class="composer-upload-label">Uploading PDF</span>
+                <span id="composerUploadPct" class="composer-upload-pct">0%</span>
+              </div>
+              <div class="composer-upload-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <div id="composerUploadFill" class="composer-upload-fill"></div>
+              </div>
+            </div>
           </div>
         </div>
       </div>
     </div>
   </div>
-  <script src="/app.js?v=journal-4"></script>
+  <script src="/app.js?v=journal-7"></script>
 </body></html>
