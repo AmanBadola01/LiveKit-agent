@@ -34,6 +34,7 @@ class Chat(Base):
     # References login users.id, but lives in another database, so no FK.
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     title: Mapped[str] = mapped_column(String(120), default="New chat")
+    persona: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive)
 
@@ -47,6 +48,7 @@ class Message(Base):
     content: Mapped[str] = mapped_column(Text)
     pii_found: Mapped[bool] = mapped_column(default=False)
     model: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    persona: Mapped[str | None] = mapped_column(String(32), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow_naive, index=True)
 
 
