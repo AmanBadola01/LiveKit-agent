@@ -1,22 +1,21 @@
 "use client";
-// Signup page: creates an unverified account and points the user to their inbox.
+
 import Link from "next/link";
 import { useState } from "react";
 import { apiUrl } from "@/lib/paths";
-import { AuthScreen } from "@/components/AuthScreen";
-import card from "@/components/AuthCard.module.css";
+import { EditorialLoginLayout } from "@/components/EditorialLoginLayout";
+import styles from "@/components/EditorialLogin.module.css";
 
-// SignupPage renders the registration form and its check-email success state.
 export default function SignupPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [consent, setConsent] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  // onSubmit creates the account and flips to the success state.
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -25,6 +24,7 @@ export default function SignupPage() {
       const res = await fetch(apiUrl("/api/auth/signup"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ email, password, name: name || undefined, consent }),
       });
       const data = (await res.json()) as { error?: string };
@@ -39,59 +39,133 @@ export default function SignupPage() {
 
   if (done) {
     return (
-      <AuthScreen>
-      <div className={card.center}>
-      <main className={card.card}>
-        <h1 className={card.title}>Check your email</h1>
-        <p className={card.success}>If this email can receive mail, a verification link is on its way. It expires in 60 minutes.</p>
-        <p className={card.plain}>
-          <Link className={card.goldLink} href="/login">Back to login</Link>
-        </p>
-      </main>
-      </div>
-      </AuthScreen>
+      <EditorialLoginLayout>
+        <div className={`${styles.formInner} ${styles.formInnerCompact}`}>
+          <header className={styles.formHeader}>
+            <h2 className={styles.formTitle}>Check your email</h2>
+            <p className={styles.formSubtitle}>We sent a verification link if this address can receive mail.</p>
+          </header>
+          <p className={styles.success} role="status">
+            The link expires in 60 minutes. Open it from the same browser when you can.
+          </p>
+          <p className={styles.footerText}>
+            <Link className={styles.signupLink} href="/login">
+              Back to log in
+            </Link>
+          </p>
+        </div>
+      </EditorialLoginLayout>
     );
   }
 
   return (
-    <AuthScreen>
-    <div className={card.center}>
-    <main className={card.card}>
-      <h1 className={card.title}>Sign up</h1>
-      <form onSubmit={onSubmit}>
-        <label className={card.label} htmlFor="name">Name (optional)</label>
-        <input className={card.input} id="name" type="text" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
-        <label className={card.label} htmlFor="email">Email</label>
-        <input className={card.input} id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label className={card.label} htmlFor="password">Password (8+ characters)</label>
-        <input
-          className={card.input}
-          id="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={8}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        <div className={card.checkRow}>
-          <input id="consent" type="checkbox" required checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-          <label htmlFor="consent">I agree to the <span className={card.gold}>Terms and Privacy Policy</span></label>
-        </div>
-        {error && (
-          <p className={card.error} role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className={card.primary} disabled={busy}>
-          {busy ? "Creating…" : "Create account"}
-        </button>
-      </form>
-      <p className={card.muted}>
-        Already have an account? <Link className={card.goldLink} href="/login">Log in</Link>
-      </p>
-    </main>
-    </div>
-    </AuthScreen>
+    <EditorialLoginLayout>
+      <div className={`${styles.formInner} ${styles.formInnerCompact}`}>
+        <header className={styles.formHeader}>
+          <h2 className={styles.formTitle}>Create your account</h2>
+          <p className={styles.formSubtitle}>Start a continuous text and voice thread.</p>
+        </header>
+
+        <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: "clamp(8px, 1.2vh, 14px)" }}>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="name">
+              Name (optional)
+            </label>
+            <input
+              className={styles.input}
+              id="name"
+              name="name"
+              type="text"
+              autoComplete="name"
+              placeholder="Elena Rostova"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="email">
+              Email
+            </label>
+            <input
+              className={styles.input}
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="name@company.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          <div className={styles.field}>
+            <div className={styles.fieldLabelRow}>
+              <label className={styles.label} htmlFor="password">
+                Password
+              </label>
+              <span className={styles.hint}>8+ characters</span>
+            </div>
+            <div className={styles.passwordWrap}>
+              <input
+                className={styles.input}
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="new-password"
+                required
+                minLength={8}
+                placeholder="Create a password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                className={styles.togglePwd}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                onClick={() => setShowPassword((v) => !v)}
+              >
+                <span className={styles.materialIcon} aria-hidden="true">
+                  {showPassword ? "visibility_off" : "visibility"}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <label className={styles.checkRow}>
+            <input
+              type="checkbox"
+              name="consent"
+              required
+              checked={consent}
+              onChange={(e) => setConsent(e.target.checked)}
+            />
+            <span className={styles.checkText}>
+              I agree to the <span className={styles.checkEmphasis}>Terms</span> and{" "}
+              <span className={styles.checkEmphasis}>Privacy Policy</span>
+            </span>
+          </label>
+
+          {error && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+
+          <button type="submit" className={styles.primaryBtn} disabled={busy}>
+            {busy ? "Creating…" : "Create account"}
+          </button>
+        </form>
+
+        <p className={styles.footerText}>
+          Already have an account?
+          <Link className={styles.signupLink} href="/login">
+            Log in
+          </Link>
+        </p>
+      </div>
+    </EditorialLoginLayout>
   );
 }
