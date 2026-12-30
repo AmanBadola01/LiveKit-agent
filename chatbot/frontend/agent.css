@@ -1,4 +1,31 @@
 /* Editorial journal agent — dynamic chat UI (pairs with agent.html + app.js) */
+html,
+body.agent-journal {
+  height: 100%;
+  overflow: hidden;
+}
+#layout.agent-shell {
+  height: 100%;
+  max-height: 100vh;
+  overflow: hidden;
+}
+#layout.agent-shell > .agent-workspace-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+#side.agent-sidebar {
+  height: 100%;
+  max-height: 100%;
+  overflow: hidden;
+}
+.agent-main-col {
+  min-height: 0;
+  overflow: hidden;
+}
+#chatPanel {
+  -webkit-overflow-scrolling: touch;
+}
 [hidden] {
   display: none !important;
 }
