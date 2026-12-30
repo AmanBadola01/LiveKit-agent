@@ -58,6 +58,8 @@ const state = {
   chatId: null,
   streaming: false,
   streamEl: null,
+  /** In-flight WS reply: { chatId: string | null } (null = new chat until server assigns id). */
+  activeStream: null,
   loginAppUrl: "",
   doc: null,
   pollTimer: null,
@@ -585,6 +587,43 @@ function setBusy(streaming) {
   updateVoiceLink();
 }
 
+function activeStreamVisible() {
+  if (!state.activeStream) return false;
+  const id = state.activeStream.chatId;
+  if (id == null) return state.chatId == null;
+  return state.chatId === id;
+}
+
+function detachActiveStream({ sendStop = false } = {}) {
+  if (sendStop && state.activeStream && state.ws?.readyState === WebSocket.OPEN) {
+    try {
+      state.ws.send(JSON.stringify({ type: "stop" }));
+    } catch {
+      /* ignore */
+    }
+  }
+  clearSpeechQueue();
+  if (state.streamEl) {
+    state.streamEl.remove();
+    state.streamEl = null;
+  }
+  state.activeStream = null;
+  setBusy(false);
+}
+
+function bindStreamChatId(serverChatId) {
+  if (!state.activeStream || serverChatId == null) return;
+  if (state.activeStream.chatId == null) state.activeStream.chatId = serverChatId;
+}
+
+function wsTargetsActiveStream(msg) {
+  if (!state.activeStream) return false;
+  const cid = msg.chat_id ?? state.activeStream.chatId;
+  if (state.activeStream.chatId != null && cid != null && cid !== state.activeStream.chatId) return false;
+  if (cid != null) bindStreamChatId(cid);
+  return activeStreamVisible();
+}
+
 const STAGE_TEXT = {
   uploading: "Uploading",
   extracting: "Reading pages",
@@ -816,10 +855,12 @@ function setMobileSidebarOpen(open) {
 }
 
 async function openChat(id) {
+  detachActiveStream();
   stopPolling();
   state.chatId = id;
   closeMobileSidebar();
   const detail = await api(`/api/chats/${id}`);
+  if (state.chatId !== id) return;
   if (detail.persona && VALID_PERSONAS.has(detail.persona)) state.chatPersona = detail.persona;
   syncPersonaUi();
   syncChatHeader(detail.title);
@@ -839,6 +880,7 @@ async function openChat(id) {
 }
 
 function newChat() {
+  detachActiveStream();
   stopPolling();
   closeMobileSidebar();
   state.chatId = null;
@@ -873,8 +915,17 @@ function connectWs() {
   ws.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === "typing") {
-      if (msg.chat_id) {
+      if (!state.activeStream) return;
+      if (msg.chat_id != null && state.activeStream.chatId != null && msg.chat_id !== state.activeStream.chatId) {
+        return;
+      }
+      if (!wsTargetsActiveStream(msg)) return;
+      if (msg.chat_id && state.chatId == null && state.activeStream.chatId == null) {
         state.chatId = msg.chat_id;
+        state.activeStream.chatId = msg.chat_id;
+        refreshList();
+        updateVoiceLink();
+      } else if (msg.chat_id) {
         refreshList();
       }
       clearSpeechQueue();
@@ -886,12 +937,29 @@ function connectWs() {
       state.streamEl._md = "";
       setBusy(true);
     } else if (msg.type === "token") {
+      if (!wsTargetsActiveStream(msg)) return;
       if (!state.streamEl || !state.streamEl._body) return;
       state.streamEl._md += msg.text;
       state.streamEl._body.innerHTML = renderMarkdown(state.streamEl._md);
     } else if (msg.type === "sentence") {
+      if (!wsTargetsActiveStream(msg)) return;
       enqueueSentence(msg);
     } else if (msg.type === "done") {
+      const doneChat = msg.chat_id ?? state.activeStream?.chatId;
+      if (!state.activeStream || (doneChat != null && state.activeStream.chatId != null && doneChat !== state.activeStream.chatId)) {
+        if (msg.chat_id) refreshList();
+        return;
+      }
+      if (!activeStreamVisible()) {
+        if (state.streamEl) {
+          state.streamEl.remove();
+          state.streamEl = null;
+        }
+        state.activeStream = null;
+        setBusy(false);
+        refreshList();
+        return;
+      }
       if (state.streamEl) {
         if (msg.citations && msg.citations.length) {
           const labels = [...new Set(msg.citations.map((c) => pageLabel(c.pages)).filter(Boolean))];
@@ -901,41 +969,45 @@ function connectWs() {
         if (msg.model) {
           setMessageMeta(state.streamEl, msg.model, msg.route === "rag" ? " · from document" : "");
         }
-        if (msg.chat_id) {
-          state.chatId = msg.chat_id;
-          refreshList();
-        }
+        refreshList();
         state.streamEl._scroll?.scrollIntoView({ block: "end" });
         state.streamEl = null;
       }
+      state.activeStream = null;
       setBusy(false);
     } else if (msg.type === "stopped") {
+      if (!state.activeStream || (msg.chat_id != null && state.activeStream.chatId != null && msg.chat_id !== state.activeStream.chatId)) {
+        return;
+      }
       clearSpeechQueue();
       if (state.streamEl && !state.streamEl._md) state.streamEl.remove();
       state.streamEl = null;
+      state.activeStream = null;
       setBusy(false);
     } else if (msg.type === "error") {
+      if (state.activeStream && msg.chat_id != null && state.activeStream.chatId != null && msg.chat_id !== state.activeStream.chatId) {
+        return;
+      }
       clearSpeechQueue();
       if (state.streamEl && !state.streamEl._md) {
         state.streamEl.remove();
         state.streamEl = null;
       }
+      state.activeStream = null;
       setBusy(false);
-      els.chatMsg.textContent = msg.message || "Something went wrong";
+      if (activeStreamVisible() || !msg.chat_id) {
+        els.chatMsg.textContent = msg.message || "Something went wrong";
+      }
     }
   };
   ws.onclose = () => {
-    clearSpeechQueue();
-    if (state.streamEl && !state.streamEl._md) {
-      state.streamEl.remove();
-      state.streamEl = null;
-    }
-    setBusy(false);
+    detachActiveStream();
   };
 }
 
 function sendMessage(text) {
   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) connectWs();
+  state.activeStream = { chatId: state.chatId ?? null };
   addBubble("user", text, null, { created_at: msgTimeNow() });
   els.chatMsg.textContent = "";
   setBusy(true);
