@@ -7,8 +7,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from .models import Chat, ChatSummary, Document, Message, utcnow_naive
 
 
-async def create_chat(db: AsyncSession, user_id: str, title: str) -> Chat:
-    chat = Chat(user_id=user_id, title=title[:120] or "New chat")
+async def create_chat(
+    db: AsyncSession, user_id: str, title: str, persona: str | None = None
+) -> Chat:
+    chat = Chat(user_id=user_id, title=title[:120] or "New chat", persona=persona)
     db.add(chat)
     await db.commit()
     await db.refresh(chat)
@@ -72,8 +74,16 @@ async def add_message(
     content: str,
     pii_found: bool = False,
     model: str | None = None,
+    persona: str | None = None,
 ) -> Message:
-    msg = Message(chat_id=chat_id, role=role, content=content, pii_found=pii_found, model=model)
+    msg = Message(
+        chat_id=chat_id,
+        role=role,
+        content=content,
+        pii_found=pii_found,
+        model=model,
+        persona=persona,
+    )
     db.add(msg)
     await db.commit()
     await db.refresh(msg)
