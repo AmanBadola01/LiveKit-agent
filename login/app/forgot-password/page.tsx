@@ -1,19 +1,17 @@
 "use client";
-// Forgot page: requests a reset mail and always shows the same confirmation.
+
 import Link from "next/link";
 import { useState } from "react";
 import { apiUrl } from "@/lib/paths";
-import { AuthScreen } from "@/components/AuthScreen";
-import card from "@/components/AuthCard.module.css";
+import { EditorialLoginLayout } from "@/components/EditorialLoginLayout";
+import styles from "@/components/EditorialLogin.module.css";
 
-// ForgotPage renders the reset-request form and its generic confirmation.
 export default function ForgotPage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
-  // onSubmit requests the mail and flips to the generic confirmation.
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -22,6 +20,7 @@ export default function ForgotPage() {
       const res = await fetch(apiUrl("/api/auth/forgot"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
         body: JSON.stringify({ email }),
       });
       const data = (await res.json()) as { error?: string };
@@ -36,43 +35,70 @@ export default function ForgotPage() {
 
   if (done) {
     return (
-      <AuthScreen>
-      <div className={card.center}>
-      <main className={card.card}>
-        <h1 className={card.title}>Check your email</h1>
-        <p className={card.success}>If an account exists for that email, a reset link is on its way. It expires in 30 minutes.</p>
-        <p className={card.plain}>
-          <Link className={card.goldLink} href="/login">Back to login</Link>
-        </p>
-      </main>
-      </div>
-      </AuthScreen>
+      <EditorialLoginLayout>
+        <div className={`${styles.formInner} ${styles.formInnerCompact}`}>
+          <header className={styles.formHeader}>
+            <h2 className={styles.formTitle}>Check your email</h2>
+            <p className={styles.formSubtitle}>If an account exists, we sent a reset link.</p>
+          </header>
+          <p className={styles.success} role="status">
+            If an account exists for that email, a reset link is on its way. It expires in 30 minutes.
+          </p>
+          <Link className={styles.backLink} href="/login">
+            <span className={styles.materialIcon} aria-hidden="true">
+              arrow_back
+            </span>
+            Back to login
+          </Link>
+        </div>
+      </EditorialLoginLayout>
     );
   }
 
   return (
-    <AuthScreen>
-    <div className={card.center}>
-    <main className={card.card}>
-      <h1 className={card.title}>Forgot password</h1>
-      <p className={card.subtitle}>Enter your email to receive a reset link</p>
-      <form onSubmit={onSubmit}>
-        <label className={card.label} htmlFor="email">Email</label>
-        <input className={card.input} id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        {error && (
-          <p className={card.error} role="alert">
-            {error}
-          </p>
-        )}
-        <button type="submit" className={card.primary} disabled={busy}>
-          {busy ? "Sending…" : "Send reset link"}
-        </button>
-      </form>
-      <p className={card.plain}>
-        <Link className={card.goldLink} href="/login">Back to login</Link>
-      </p>
-    </main>
-    </div>
-    </AuthScreen>
+    <EditorialLoginLayout>
+      <div className={`${styles.formInner} ${styles.formInnerCompact}`}>
+        <header className={styles.formHeader}>
+          <h2 className={styles.formTitle}>Reset your password</h2>
+          <p className={styles.formSubtitle}>Enter your email to receive a reset link</p>
+        </header>
+
+        <form onSubmit={onSubmit} style={{ display: "flex", flexDirection: "column", gap: "clamp(8px, 1.2vh, 14px)" }}>
+          <div className={styles.field}>
+            <label className={styles.label} htmlFor="email">
+              Email
+            </label>
+            <input
+              className={styles.input}
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              required
+              placeholder="name@company.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+
+          {error && (
+            <p className={styles.error} role="alert">
+              {error}
+            </p>
+          )}
+
+          <button type="submit" className={styles.primaryBtn} disabled={busy}>
+            {busy ? "Sending…" : "Send reset link"}
+          </button>
+        </form>
+
+        <Link className={styles.backLink} href="/login">
+          <span className={styles.materialIcon} aria-hidden="true">
+            arrow_back
+          </span>
+          Back to login
+        </Link>
+      </div>
+    </EditorialLoginLayout>
   );
 }
