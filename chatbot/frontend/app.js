@@ -28,7 +28,22 @@ const els = {
   speakerBtn: document.getElementById("speakerBtn"),
   speakLine: document.getElementById("speakLine"),
   voiceLink: document.getElementById("voiceLink") || document.getElementById("voiceModeLink"),
+  chatTitle: document.getElementById("chatTitle"),
+  chatDocMeta: document.getElementById("chatDocMeta"),
+  activePersonaName: document.getElementById("activePersonaName"),
+  personaStack: document.getElementById("persona-stack"),
+  memoryBtn: document.getElementById("memoryBtn"),
+  memoryPanel: document.getElementById("memoryPanel"),
+  memoryList: document.getElementById("memoryList"),
+  memoryCount: document.getElementById("memoryCount"),
+  memoryClearBtn: document.getElementById("memoryClearBtn"),
+  userNameLine: document.getElementById("userNameLine"),
+  userAvatar: document.getElementById("userAvatar"),
+  composerDocChip: document.getElementById("composerDocChip"),
+  micBtn: document.getElementById("micBtn"),
 };
+
+const EDITORIAL = document.documentElement.dataset.vocariAgent === "journal-v1";
 
 const state = {
   ws: null,
@@ -45,6 +60,8 @@ const state = {
   ttsOrder: 0,
   ttsWarnedOnce: false,
   preferredPersona: null,
+  chatPersona: "general",
+  personaCatalog: [],
 };
 
 const VALID_PERSONAS = new Set(["general", "support", "technical", "sales"]);
@@ -91,7 +108,159 @@ function loadSpeakerPref() {
 function syncSpeakerUi() {
   if (!els.speakerBtn) return;
   els.speakerBtn.setAttribute("aria-pressed", state.speakerOn ? "true" : "false");
-  els.speakerBtn.textContent = state.speakerOn ? "Speaker on" : "Speaker off";
+  if (EDITORIAL) {
+    const icon = state.speakerOn ? "volume_up" : "volume_off";
+    els.speakerBtn.innerHTML = `<span class="material-symbols-outlined text-[18px]">${icon}</span>`;
+    els.speakerBtn.title = state.speakerOn ? "Spoken replies on" : "Spoken replies off";
+  } else {
+    els.speakerBtn.textContent = state.speakerOn ? "Speaker on" : "Speaker off";
+  }
+}
+
+function syncChatHeader(title) {
+  if (!EDITORIAL || !els.chatTitle) return;
+  els.chatTitle.textContent = title || "New conversation";
+}
+
+function syncDocMetaLabel() {
+  if (!EDITORIAL || !els.chatDocMeta) return;
+  if (state.doc && state.doc.status === "ready") {
+    const n = state.doc.page_count;
+    const pages = n ? `${n} PAGE${n === 1 ? "" : "S"}` : "DOCUMENT";
+    els.chatDocMeta.textContent = `DOCUMENT-BACKED · ${pages}`;
+  } else if (state.doc) els.chatDocMeta.textContent = "DOCUMENT PROCESSING";
+  else els.chatDocMeta.textContent = "TEXT THREAD";
+}
+
+function syncComposerDocChip() {
+  if (!EDITORIAL || !els.composerDocChip) return;
+  const doc = state.doc;
+  const nameEl = els.composerDocChip.querySelector(".composer-chip-name");
+  if (doc && (doc.status === "ready" || doc.status === "processing" || doc.status === "uploading")) {
+    els.composerDocChip.hidden = false;
+    const label = (doc.filename || "document.pdf").toLowerCase();
+    if (nameEl) nameEl.textContent = label;
+  } else {
+    els.composerDocChip.hidden = true;
+    if (nameEl) nameEl.textContent = "";
+  }
+}
+
+const PERSONA_BTN_ACTIVE =
+  "persona-pick w-10 h-10 rounded-full bg-ink text-ivory border-2 border-paper font-serif text-base flex items-center justify-center z-30";
+const PERSONA_BTN_IDLE =
+  "persona-pick w-8 h-8 rounded-full bg-paper border border-rule text-muted font-serif text-sm flex items-center justify-center hover:border-primary transition-colors";
+
+function syncPersonaUi() {
+  if (!EDITORIAL) return;
+  if (els.activePersonaName) els.activePersonaName.textContent = personaDisplayName(state.chatPersona);
+  const order = ["general", "support", "technical", "sales"];
+  els.personaStack?.querySelectorAll(".persona-pick").forEach((btn) => {
+    const on = btn.dataset.persona === state.chatPersona;
+    const zi = order.indexOf(btn.dataset.persona);
+    btn.className = on ? PERSONA_BTN_ACTIVE : `${PERSONA_BTN_IDLE} z-${Math.max(0, zi) * 10}`;
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
+
+function renderPersonaStack() {
+  if (!EDITORIAL || !els.personaStack) return;
+  const order = ["general", "support", "technical", "sales"];
+  els.personaStack.innerHTML = order
+    .map((id, i) => {
+      const p = state.personaCatalog.find((x) => x.id === id) || { id, name: id };
+      const on = id === state.chatPersona;
+      const cls = on ? PERSONA_BTN_ACTIVE : `${PERSONA_BTN_IDLE} z-${i * 10}`;
+      return `<button type="button" class="${cls}" data-persona="${escapeHtml(p.id)}" title="${escapeHtml(p.name)}" aria-label="${escapeHtml(p.name)}" aria-pressed="${on}">${personaLetter(id)}</button>`;
+    })
+    .join("");
+  els.personaStack.querySelectorAll(".persona-pick").forEach((btn) => {
+    btn.addEventListener("click", () => setChatPersona(btn.dataset.persona));
+  });
+}
+
+async function loadPersonaCatalog() {
+  if (!EDITORIAL) return;
+  try {
+    state.personaCatalog = await api("/api/personas");
+  } catch {
+    state.personaCatalog = [
+      { id: "general", name: "General Assistant" },
+      { id: "support", name: "Customer Support Agent" },
+      { id: "technical", name: "Technical Expert" },
+      { id: "sales", name: "Sales Assistant" },
+    ];
+  }
+  renderPersonaStack();
+}
+
+async function setChatPersona(pid) {
+  const id = (pid || "").trim().toLowerCase();
+  if (!VALID_PERSONAS.has(id)) return;
+  state.chatPersona = id;
+  syncPersonaUi();
+  if (!state.chatId) return;
+  try {
+    await api(`/api/chats/${state.chatId}`, { method: "PATCH", body: JSON.stringify({ persona: id }) });
+  } catch (e) {
+    els.chatMsg.textContent = e.message || "Could not switch persona";
+  }
+}
+
+async function refreshMemory() {
+  if (!EDITORIAL) return;
+  try {
+    const rows = await api("/api/memories");
+    if (els.memoryCount) els.memoryCount.textContent = String(rows.length);
+    if (!els.memoryList) return;
+    els.memoryList.innerHTML = rows
+      .map(
+        (m) =>
+          `<li><span class="flex-1">${escapeHtml(m.fact)}</span><button type="button" data-mem-id="${escapeHtml(m.id)}" aria-label="Remove">×</button></li>`
+      )
+      .join("");
+    els.memoryList.querySelectorAll("button[data-mem-id]").forEach((b) => {
+      b.addEventListener("click", async () => {
+        try {
+          await api(`/api/memories/${b.dataset.memId}`, { method: "DELETE" });
+          await refreshMemory();
+        } catch (e) {
+          els.chatMsg.textContent = e.message || "Could not delete memory";
+        }
+      });
+    });
+  } catch (e) {
+    console.warn("Memory load failed:", e);
+  }
+}
+
+function initEditorialUser(user) {
+  if (!EDITORIAL) return;
+  const email = user.email || "";
+  const name = (user.name || email.split("@")[0] || "You").trim();
+  if (els.userNameLine) els.userNameLine.textContent = name;
+  if (els.userAvatar) els.userAvatar.textContent = (name.charAt(0) || "?").toUpperCase();
+}
+
+let editorialUiReady = false;
+function bindEditorialUi() {
+  if (!EDITORIAL || editorialUiReady) return;
+  editorialUiReady = true;
+  els.memoryBtn?.addEventListener("click", () => {
+    if (!els.memoryPanel) return;
+    const willOpen = els.memoryPanel.hidden;
+    els.memoryPanel.hidden = !willOpen;
+    if (willOpen) refreshMemory();
+  });
+  els.memoryClearBtn?.addEventListener("click", async () => {
+    if (!confirm("Clear all saved memory?")) return;
+    try {
+      await api("/api/memories", { method: "DELETE" });
+      await refreshMemory();
+    } catch (e) {
+      els.chatMsg.textContent = e.message || "Could not clear memory";
+    }
+  });
 }
 
 // Keep the header Voice entry bound to the open chat only (shared chat_id).
@@ -256,7 +425,28 @@ function setMessageMeta(li, model, extra) {
   li._meta.textContent = extra ? `${model}${extra}` : model;
 }
 
-function addBubble(role, text, model) {
+function personaDisplayName(id) {
+  const p = state.personaCatalog.find((x) => x.id === id);
+  return p ? p.name : id || "Assistant";
+}
+
+function personaLetter(id) {
+  const name = personaDisplayName(id);
+  return (name.trim().charAt(0) || "V").toUpperCase();
+}
+
+function formatMsgTime(iso) {
+  if (!iso) return "";
+  try {
+    const d = new Date(iso);
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "";
+  }
+}
+
+function addBubble(role, text, model, meta = {}) {
+  if (EDITORIAL) return addBubbleEditorial(role, text, model, meta);
   const li = document.createElement("li");
   li.className = `msg-item ${role}`;
 
@@ -289,6 +479,43 @@ function addBubble(role, text, model) {
 
   els.messages.appendChild(li);
   li._scroll.scrollIntoView({ block: "end", behavior: "smooth" });
+  updateEmptyHint();
+  return li;
+}
+
+function addBubbleEditorial(role, text, model, meta = {}) {
+  const li = document.createElement("li");
+  li.className = `journal-entry msg-item ${role}`;
+  const time = formatMsgTime(meta.created_at);
+  const personaId = meta.persona || state.chatPersona || "general";
+  const pName = personaDisplayName(personaId).toUpperCase();
+
+  if (role === "user") {
+    li.innerHTML = `<section class="grid grid-cols-[minmax(0,700px)_260px] gap-3xl items-start pb-2xl border-b border-rule"><div class="flex flex-col gap-xl"><div class="flex flex-col gap-xs pl-md border-l-2 border-rule"><span class="msg-user-label font-mono text-mono-label uppercase text-muted">YOU${time ? ` · ${time}` : ""}</span><h2 class="msg-user-text font-serif text-question text-ink-text text-balance">${renderMarkdown(text)}</h2></div></div><div aria-hidden="true"></div></section>`;
+    li._body = li.querySelector(".msg-user-text");
+    li._scroll = li;
+  } else {
+    const bodyHtml = renderMarkdown(text);
+    const marginBody = meta.citationNote
+      ? meta.citationNote
+      : model
+        ? `<span class="font-mono text-mono-label uppercase text-muted">${escapeHtml(model)}</span>`
+        : "";
+    const marginAside = marginBody
+      ? `<aside class="msg-margin flex flex-col gap-lg pt-xl" aria-label="Margin note">${marginBody}</aside>`
+      : `<div aria-hidden="true"></div>`;
+    li.innerHTML = `<section class="grid grid-cols-[minmax(0,700px)_260px] gap-3xl items-start pb-2xl border-b border-rule"><div class="flex flex-col gap-md"><div class="msg-assistant-head flex items-center gap-sm pt-xs"><span class="msg-avatar-letter w-6 h-6 rounded-full bg-ink text-ivory font-serif text-xs flex items-center justify-center shrink-0" aria-hidden="true">${personaLetter(personaId)}</span><span class="msg-assistant-label font-mono text-mono-label uppercase text-primary font-medium">${escapeHtml(pName)}${time ? ` · ${time}` : ""}</span></div><div class="msg-body font-sans text-answer-body text-ink-text">${bodyHtml}</div><div class="msg-meta hidden text-sm text-muted"></div></div>${marginAside}</section>`;
+    li._body = li.querySelector(".msg-body");
+    li._meta = li.querySelector(".msg-meta");
+    li._scroll = li.querySelector("section");
+    if (model && li._meta) {
+      li._meta.hidden = false;
+      li._meta.textContent = model;
+    }
+  }
+
+  els.messages.appendChild(li);
+  li._scroll?.scrollIntoView({ block: "end", behavior: "smooth" });
   updateEmptyHint();
   return li;
 }
@@ -329,8 +556,22 @@ function stopPolling() {
 function renderDoc() {
   const doc = state.doc;
   els.docArea.innerHTML = "";
-  if (!doc) return;
+  if (!doc) {
+    syncDocMetaLabel();
+    syncComposerDocChip();
+    return;
+  }
   if (doc.status === "ready") {
+    if (EDITORIAL) {
+      els.docArea.innerHTML =
+        `<span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">description</span>` +
+        `<span class="font-mono text-mono-label text-muted lowercase">${escapeHtml((doc.filename || "document.pdf").toLowerCase())}</span>` +
+        `<button type="button" class="doc-remove" aria-label="Remove PDF">×</button>`;
+      els.docArea.querySelector(".doc-remove").onclick = removeDoc;
+      syncDocMetaLabel();
+      syncComposerDocChip();
+      return;
+    }
     const chip = document.createElement("div");
     chip.className = "doc-chip";
     const pages = doc.page_count ? ` · ${doc.page_count} page${doc.page_count === 1 ? "" : "s"}` : "";
@@ -343,6 +584,8 @@ function renderDoc() {
     remove.onclick = removeDoc;
     chip.appendChild(remove);
     els.docArea.appendChild(chip);
+    syncDocMetaLabel();
+    syncComposerDocChip();
     return;
   }
   if (doc.status === "failed") {
@@ -355,6 +598,8 @@ function renderDoc() {
     retry.onclick = () => els.fileInput.click();
     err.appendChild(retry);
     els.docArea.appendChild(err);
+    syncDocMetaLabel();
+    syncComposerDocChip();
     return;
   }
   const wrap = document.createElement("div");
@@ -365,6 +610,8 @@ function renderDoc() {
     `<div class="doc-bar"><div class="doc-fill" style="width:${doc.progress}%"></div></div>` +
     `<span class="doc-pct">${doc.progress}%</span>`;
   els.docArea.appendChild(wrap);
+  syncDocMetaLabel();
+  syncComposerDocChip();
 }
 
 async function loadDoc(chatId) {
@@ -408,10 +655,15 @@ async function uploadDoc(file) {
   try {
     if (!state.chatId) {
       const body = {};
-      if (state.preferredPersona) body.persona = state.preferredPersona;
+      const persona = state.preferredPersona || state.chatPersona;
+      if (persona) body.persona = persona;
       const chat = await api("/api/chats", { method: "POST", body: JSON.stringify(body) });
       state.chatId = chat.id;
+      if (chat.persona && VALID_PERSONAS.has(chat.persona)) state.chatPersona = chat.persona;
+      syncPersonaUi();
+      syncChatHeader(chat.title);
       await refreshList();
+      updateVoiceLink();
     }
     const form = new FormData();
     form.append("file", file, file.name);
@@ -456,7 +708,9 @@ async function refreshList() {
     const open = document.createElement("button");
     open.type = "button";
     open.className = "chat-item-btn";
-    open.innerHTML = `${ICON_CHAT}<span class="chat-item-title">${escapeHtml(c.title || "New chat")}</span>`;
+    open.innerHTML = EDITORIAL
+      ? `<span class="chat-item-title">${escapeHtml(c.title || "New chat")}</span>`
+      : `${ICON_CHAT}<span class="chat-item-title">${escapeHtml(c.title || "New chat")}</span>`;
     open.onclick = () => openChat(c.id);
     const del = document.createElement("button");
     del.type = "button";
@@ -478,8 +732,13 @@ async function openChat(id) {
   stopPolling();
   state.chatId = id;
   const detail = await api(`/api/chats/${id}`);
+  if (detail.persona && VALID_PERSONAS.has(detail.persona)) state.chatPersona = detail.persona;
+  syncPersonaUi();
+  syncChatHeader(detail.title);
   els.messages.innerHTML = "";
-  for (const m of detail.messages) addBubble(m.role, m.content, m.model);
+  for (const m of detail.messages) {
+    addBubble(m.role, m.content, m.model, { created_at: m.created_at, persona: state.chatPersona });
+  }
   updateEmptyHint();
   refreshList();
   loadDoc(id);
@@ -495,6 +754,9 @@ function newChat() {
   stopPolling();
   state.chatId = null;
   state.doc = null;
+  state.chatPersona = state.preferredPersona || "general";
+  syncPersonaUi();
+  syncChatHeader("New conversation");
   renderDoc();
   els.messages.innerHTML = "";
   els.chatMsg.textContent = "";
@@ -609,6 +871,12 @@ async function showApp(user) {
   els.userLine.textContent = user.email || "";
   els.logoutBtn.hidden = false;
   if (els.speakerBtn) els.speakerBtn.hidden = false;
+  if (EDITORIAL) {
+    initEditorialUser(user);
+    bindEditorialUi();
+    await loadPersonaCatalog();
+    await refreshMemory();
+  }
   loadSpeakerPref();
   connectWs();
   await refreshList();
@@ -627,6 +895,9 @@ async function showApp(user) {
         body: JSON.stringify({ persona: state.preferredPersona, title: "New chat" }),
       });
       state.chatId = chat.id;
+      if (chat.persona && VALID_PERSONAS.has(chat.persona)) state.chatPersona = chat.persona;
+      syncPersonaUi();
+      syncChatHeader(chat.title);
       await refreshList();
       updateEmptyHint();
       updateVoiceLink();
