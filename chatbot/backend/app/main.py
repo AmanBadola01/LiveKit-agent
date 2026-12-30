@@ -24,7 +24,7 @@ from pathlib import Path
 import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 
@@ -122,6 +122,22 @@ app = FastAPI(title=settings.app_name, lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"]
 )
+
+_NO_STORE_HTML = {"Cache-Control": "no-store, must-revalidate", "Pragma": "no-cache"}
+
+
+@app.middleware("http")
+async def disable_html_caching(request: Request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path == "/" or path.endswith(".html"):
+        ct = (response.headers.get("content-type") or "").lower()
+        if "text/html" in ct or path == "/":
+            for key, value in _NO_STORE_HTML.items():
+                response.headers[key] = value
+    return response
+
+
 app.include_router(voice_router)
 app.include_router(chat_tts_router)
 app.include_router(voice_handoff_router)
@@ -659,6 +675,16 @@ async def ws_chat(websocket: WebSocket):
 
 
 if (FRONTEND_DIR / "index.html").is_file():
+    _home_index = FRONTEND_DIR / "index.html"
+
+    @app.get("/", include_in_schema=False)
+    async def serve_marketing_home():
+        return FileResponse(
+            _home_index,
+            media_type="text/html; charset=utf-8",
+            headers=_NO_STORE_HTML,
+        )
+
     app.mount("/", StaticFiles(directory=str(FRONTEND_DIR), html=True), name="frontend")
 else:
     log.warning("Frontend dir %s has no index.html; serving API only", FRONTEND_DIR)

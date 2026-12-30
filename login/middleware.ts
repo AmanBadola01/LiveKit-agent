@@ -10,7 +10,7 @@ const AUTH_PAGES = ["/login", "/signup", "/forgot-password", "/reset-password", 
 export function middleware(req: NextRequest) {
   const hasSession = Boolean(req.cookies.get(process.env.SESSION_COOKIE_NAME || "session")?.value);
   const path = stripAuthBase(req.nextUrl.pathname);
-  if (hasSession && AUTH_PAGES.some((p) => path === p || path.startsWith(`${p}/`))) {
+  if (hasSession && (path === "/" || AUTH_PAGES.some((p) => path === p || path.startsWith(`${p}/`)))) {
     return landingRedirect(req);
   }
   return NextResponse.next();

@@ -8,7 +8,7 @@ import logging
 import time
 
 from livekit import agents
-from livekit.agents import Agent, AgentSession, RoomInputOptions, inference
+from livekit.agents import Agent, AgentSession, RoomInputOptions, inference, room_io
 from livekit.plugins import silero
 
 from config import get_settings
@@ -115,6 +115,31 @@ async def entrypoint(ctx: agents.JobContext):
             if u:
                 handoff["user_id"] = u
 
+    @session.on("speech_created")
+    def _on_speech_created(ev):
+        """Publish assistant text as soon as the speech handle gets LLM output."""
+        handle = getattr(ev, "speech_handle", None)
+        if not handle:
+            return
+        last = {"text": ""}
+
+        def _maybe_publish_assistant(item) -> None:
+            role = getattr(item, "role", None)
+            if role != "assistant":
+                return
+            text = _chat_item_text(item)
+            if not text or text == last["text"]:
+                return
+            last["text"] = text
+            loop.create_task(publish("reply_live", text))
+
+        def _on_speech_item(item) -> None:
+            _maybe_publish_assistant(item)
+
+        handle._add_item_added_callback(_on_speech_item)
+        for existing in handle.chat_items:
+            _maybe_publish_assistant(existing)
+
     @session.on("user_input_transcribed")
     def _on_user_transcript(ev):
         if getattr(ev, "is_final", False):
@@ -136,6 +161,8 @@ async def entrypoint(ctx: agents.JobContext):
         text = _chat_item_text(msg)
         if role == "assistant" and text:
             report.add_turn("assistant", text)
+            # UI text is delivered via lk.transcription (synced to audio). Keep data
+            # channel only as a fallback for older clients.
             loop.create_task(publish("reply", text))
             cid, uid = handoff["chat_id"], handoff["user_id"]
             if cid and uid and cfg.report_secret:
@@ -174,6 +201,9 @@ async def entrypoint(ctx: agents.JobContext):
         room=ctx.room,
         agent=Agent(instructions=system_instructions),
         room_input_options=RoomInputOptions(),
+        room_options=room_io.RoomOptions(
+            text_output=room_io.TextOutputOptions(sync_transcription=True),
+        ),
     )
     await session.generate_reply(instructions=greeting)
 

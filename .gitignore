@@ -73,6 +73,7 @@ chatbot/backend/logs/
 
 # Local / one-off dev helpers (not part of the product)
 chatbot/frontend/laptop_decode_b64.py
+chatbot/frontend/pull_agent_journal_from_github.py
 chatbot/frontend/sync-ui.ps1
 chatbot/frontend/_*.b64
 chatbot/frontend/*.b64

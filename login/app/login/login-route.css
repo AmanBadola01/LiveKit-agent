@@ -1,0 +1,9 @@
+/* Login route: lock document scroll — one viewport slide only. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  max-height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}

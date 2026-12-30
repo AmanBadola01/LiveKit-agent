@@ -1,0 +1,460 @@
+/* Editorial login — split ink brand panel + warm paper form (vocari design system). */
+@import url("https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block");
+
+.page {
+  --ink: #0e1f1c;
+  --ivory: #ede8dc;
+  --ivory-muted: #a39f93;
+  --paper: #f4f0e6;
+  --paper-card: #faf7f0;
+  --ink-text: #141b19;
+  --muted: #626a65;
+  --primary: #0f5c56;
+  --primary-hover: #0c4b46;
+  --copper-light: #d48455;
+  --copper-text: #9b4e20;
+  --rule: #d9d2c3;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: minmax(0, 38fr) minmax(0, 62fr);
+  grid-template-columns: 1fr;
+  font-family: "Inter", system-ui, sans-serif;
+  color: var(--ink-text);
+  background: var(--paper);
+}
+
+@media (min-width: 1024px) {
+  .page {
+    grid-template-rows: 1fr;
+    grid-template-columns: 45fr 55fr;
+  }
+}
+
+.brand {
+  background: var(--ink);
+  color: var(--ivory);
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(20px, 3vh, 32px) clamp(24px, 4vw, 48px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: clamp(12px, 2vh, 24px);
+  border-bottom: 1px solid rgba(237, 232, 220, 0.1);
+}
+
+@media (min-width: 1024px) {
+  .brand {
+    padding: clamp(28px, 4vh, 48px) clamp(40px, 4vw, 64px);
+    border-bottom: none;
+    border-right: 1px solid rgba(237, 232, 220, 0.1);
+  }
+}
+
+.brandTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.wordmarkSerif {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  color: var(--ivory);
+}
+
+.wordmarkMono {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ivory-muted);
+}
+
+.issueLabel {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--copper-light);
+}
+
+.brandMid {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(12px, 2.5vh, 32px);
+  padding: clamp(0px, 1vh, 24px) 0;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
+}
+
+.rings {
+  width: clamp(72px, 14vh, 160px);
+  height: clamp(72px, 14vh, 160px);
+  flex-shrink: 0;
+}
+
+.brandHeadline {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(1.35rem, 4.5vw, 56px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--ivory);
+  margin: 0;
+  max-width: 12ch;
+  text-wrap: balance;
+}
+
+.brandFoot {
+  padding-top: 16px;
+  border-top: 1px solid rgba(237, 232, 220, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.brandFoot span {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ivory-muted);
+}
+
+.formPanel {
+  background: var(--paper);
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(16px, 3vh, 48px) clamp(20px, 4vw, 24px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (min-width: 1024px) {
+  .formPanel {
+    padding: clamp(24px, 4vh, 48px) clamp(40px, 4vw, 64px);
+  }
+}
+
+.formInner {
+  width: 100%;
+  max-width: 400px;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: clamp(10px, 1.8vh, 20px);
+  overflow: hidden;
+}
+
+.formHeader {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.formTitle {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: clamp(1.5rem, 3.5vw, 40px);
+  font-weight: 500;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0;
+  color: var(--ink-text);
+}
+
+.formSubtitle {
+  margin: 0;
+  font-size: clamp(14px, 1.8vh, 16px);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.fieldLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.label {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.input {
+  height: clamp(42px, 6vh, 48px);
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: var(--paper-card);
+  padding: 0 16px;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  color: var(--ink-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.input::placeholder {
+  color: color-mix(in srgb, var(--muted) 65%, transparent);
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.passwordWrap {
+  position: relative;
+}
+
+.passwordWrap .input {
+  padding-right: 48px;
+}
+
+.togglePwd {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  padding: 0 12px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+}
+
+.togglePwd:hover {
+  color: var(--ink-text);
+}
+
+.togglePwd:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.materialIcon {
+  font-family: "Material Symbols Outlined", sans-serif;
+  font-size: 20px;
+  font-weight: 300;
+  line-height: 1;
+  font-variation-settings: "FILL" 0, "wght" 300, "GRAD" 0, "opsz" 20;
+}
+
+.forgotLink {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--copper-text);
+  text-decoration: none;
+}
+
+.forgotLink:hover {
+  text-decoration: underline;
+}
+
+.primaryBtn {
+  height: clamp(42px, 6vh, 48px);
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #fff;
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.primaryBtn:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.primaryBtn:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  outline-offset: 2px;
+}
+
+.primaryBtn:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.divider::before,
+.divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--rule);
+}
+
+.divider span {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.googleBtn {
+  height: clamp(42px, 6vh, 48px);
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: var(--paper-card);
+  color: var(--ink-text);
+  font-family: "Inter", sans-serif;
+  font-size: 16px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.googleBtn:hover {
+  border-color: color-mix(in srgb, var(--ink-text) 35%, transparent);
+}
+
+.footerText {
+  margin: 0;
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.signupLink {
+  font-weight: 500;
+  color: var(--primary);
+  text-decoration: none;
+  margin-left: 4px;
+}
+
+.signupLink:hover {
+  text-decoration: underline;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
+  color: var(--primary);
+  text-decoration: none;
+}
+
+.backLink:hover {
+  text-decoration: underline;
+}
+
+.backLink .materialIcon {
+  font-size: 18px;
+}
+
+.error {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #e4b4ab;
+  background: #fdf3f1;
+  color: #7a2e24;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+/* Signup: extra fields in one viewport */
+.formInnerCompact {
+  gap: clamp(8px, 1.2vh, 14px);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.checkRow {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.checkRow input[type="checkbox"] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  border-radius: 4px;
+}
+
+.checkText {
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.checkEmphasis {
+  color: var(--ink-text);
+  text-decoration: underline;
+}
+
+.success {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid #9fd4b8;
+  background: #eef8f2;
+  color: #1e5a3c;
+  font-size: 14px;
+  line-height: 1.45;
+}
