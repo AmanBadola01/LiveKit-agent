@@ -10,14 +10,27 @@ body.agent-journal {
   margin: 0;
 }
 #layout.agent-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   height: 100%;
-  max-height: 100vh;
+  height: 100dvh;
+  max-height: 100dvh;
   overflow: hidden;
 }
+.agent-chrome {
+  grid-row: 1;
+  position: relative;
+  z-index: 48;
+  min-height: 0;
+}
+.agent-top-nav {
+  padding-top: max(12px, env(safe-area-inset-top, 0px));
+}
 #layout.agent-shell > .agent-workspace-row {
-  flex: 1 1 auto;
+  grid-row: 2;
   min-height: 0;
   overflow: hidden;
+  flex: 1 1 auto;
 }
 #side.agent-sidebar {
   height: 100%;
@@ -427,6 +440,78 @@ body.agent-journal {
   margin-top: 12px;
 }
 
+/* Non-blocking error popup (chat keeps working after dismiss). */
+.user-toast-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: rgba(14, 31, 28, 0.42);
+  cursor: pointer;
+}
+.user-toast-root {
+  position: fixed;
+  z-index: 81;
+  left: 50%;
+  top: auto;
+  bottom: max(20px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(92vw, 400px);
+  pointer-events: none;
+}
+.user-toast-root:not([hidden]) {
+  pointer-events: auto;
+}
+.user-toast {
+  background: #faf7f0;
+  color: #141b19;
+  border: 1px solid #d9d2c3;
+  border-radius: 12px;
+  padding: 16px 18px;
+  box-shadow: 0 16px 48px rgba(14, 31, 28, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.user-toast-title {
+  font-family: Fraunces, Georgia, serif;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 0;
+}
+.user-toast-body {
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+  margin: 0;
+  color: #626a65;
+}
+.user-toast-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+.user-toast-dismiss {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 0 16px;
+  border-radius: 8px;
+  border: 0;
+  background: #0f5c56;
+  color: #fff;
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.user-toast-dismiss:focus-visible {
+  outline: 2px solid #d48455;
+  outline-offset: 2px;
+}
+
 .composer-foot {
   position: absolute;
   left: 0;
@@ -483,12 +568,13 @@ body.agent-journal {
 @media (max-width: 1023px) {
   .agent-workspace-row .agent-sidebar {
     position: fixed;
-    top: 0;
+    top: var(--agent-chrome-h, 52px);
     left: 0;
     bottom: 0;
-    z-index: 50;
+    z-index: 42;
     width: min(280px, 88vw);
     max-width: 88vw;
+    height: auto;
     transform: translateX(-100%);
     transition: transform 0.2s ease;
     box-shadow: 12px 0 40px rgba(14, 31, 28, 0.35);
@@ -498,8 +584,11 @@ body.agent-journal {
   }
   .agent-sidebar-backdrop {
     position: fixed;
-    inset: 0;
-    z-index: 45;
+    top: var(--agent-chrome-h, 52px);
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 41;
     border: 0;
     padding: 0;
     margin: 0;
