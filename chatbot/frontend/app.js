@@ -1039,7 +1039,6 @@ async function showApp(user) {
     initEditorialUser(user);
     bindEditorialUi();
     await loadPersonaCatalog();
-    await refreshMemory();
   }
   loadSpeakerPref();
   connectWs();
