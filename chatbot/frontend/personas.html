@@ -302,18 +302,29 @@
       <!-- Spread 3: Technical (Slate Blue, Monogram Left) -->
       <section id="technical" data-persona-id="technical" class="max-w-[1280px] mx-auto px-4xl py-5xl border-b border-rule">
         <div class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4xl items-center">
-          <!-- Monogram Plate -->
-          <div class="aspect-square rounded-lg bg-slate-tone text-ivory p-2xl flex flex-col justify-between border border-slate-tone">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-mono-label uppercase text-ivory/80">03 · Voice</span>
-              <span class="font-mono text-mono-label uppercase text-ivory/80">Slate Blue</span>
-            </div>
-            <div class="flex items-center justify-center py-xl">
-              <span class="font-serif text-monogram-display text-ivory select-none">T</span>
-            </div>
-            <div class="flex items-center justify-between border-t border-ivory/20 pt-md">
-              <span class="font-mono text-mono-label uppercase text-ivory/80">Technical</span>
-              <span class="font-mono text-mono-label uppercase text-ivory/80">Precise · Structured</span>
+          <!-- Voice plate (Technical) -->
+          <div class="persona-voice-plate aspect-square rounded-lg relative overflow-hidden border border-rule text-ivory isolate w-full max-w-[360px]">
+            <img
+              src="/assets/personas/technical-voice-hero.png?v=1"
+              alt=""
+              class="absolute inset-0 h-full w-full object-cover object-center"
+              width="1024"
+              height="1024"
+              decoding="async"
+            />
+            <div class="persona-voice-plate-scrim absolute inset-0" aria-hidden="true"></div>
+            <div class="relative z-10 flex h-full min-h-[280px] flex-col justify-between p-2xl sm:min-h-[360px]">
+              <div class="flex items-center justify-between gap-md">
+                <span class="persona-voice-plate-text font-mono text-mono-label uppercase text-ivory/90">03 · Voice</span>
+                <span class="persona-voice-plate-text font-mono text-mono-label uppercase text-ivory/90">Slate Blue</span>
+              </div>
+              <div class="flex items-center justify-center py-lg sm:py-xl pointer-events-none">
+                <span class="persona-voice-plate-g font-serif text-monogram-display select-none" aria-hidden="true">T</span>
+              </div>
+              <div class="flex items-center justify-between gap-md border-t border-ivory/25 pt-md">
+                <span class="persona-voice-plate-text font-mono text-mono-label uppercase text-ivory/90">Technical</span>
+                <span class="persona-voice-plate-text text-right font-mono text-mono-label uppercase text-ivory/90">Precise · Structured</span>
+              </div>
             </div>
           </div>
 
