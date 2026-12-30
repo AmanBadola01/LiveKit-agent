@@ -761,14 +761,23 @@ async function refreshList() {
     del.type = "button";
     del.className = "chat-del";
     del.setAttribute("aria-label", "Delete chat");
-    del.innerHTML = ICON_TRASH;
+    del.innerHTML = EDITORIAL
+      ? '<span class="material-symbols-outlined" aria-hidden="true">delete</span>'
+      : ICON_TRASH;
     del.onclick = async (ev) => {
       ev.stopPropagation();
       await api(`/api/chats/${c.id}`, { method: "DELETE" });
       if (state.chatId === c.id) newChat();
       else refreshList();
     };
-    li.append(open, del);
+    if (EDITORIAL) {
+      const row = document.createElement("div");
+      row.className = "chat-item-row";
+      row.append(open, del);
+      li.appendChild(row);
+    } else {
+      li.append(open, del);
+    }
     els.chatList.appendChild(li);
   }
 }
