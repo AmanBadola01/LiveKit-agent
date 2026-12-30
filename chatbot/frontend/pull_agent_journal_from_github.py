@@ -20,7 +20,7 @@ def fetch(name: str) -> bytes:
 
 
 def main() -> int:
-    for name in ("agent.html", "agent.css", "app.js"):
+    for name in ("agent.html", "agent.css", "app.js", "voice.html", "voice.css", "voice.js"):
         out = ROOT / name
         blob = fetch(name)
         out.write_bytes(blob)
