@@ -271,18 +271,29 @@
             </div>
           </div>
 
-          <!-- Monogram Plate -->
-          <div class="aspect-square rounded-lg bg-copper-text text-white p-2xl flex flex-col justify-between border border-copper-text order-1 lg:order-2">
-            <div class="flex items-center justify-between">
-              <span class="font-mono text-mono-label uppercase text-white">02 · Voice</span>
-              <span class="font-mono text-mono-label uppercase text-white">Copper</span>
-            </div>
-            <div class="flex items-center justify-center py-xl">
-              <span class="font-serif text-monogram-display text-white select-none">C</span>
-            </div>
-            <div class="flex items-center justify-between border-t border-white/25 pt-md">
-              <span class="font-mono text-mono-label uppercase text-white">Support</span>
-              <span class="font-mono text-mono-label uppercase text-white">Warm · Patient</span>
+          <!-- Voice plate (Support) -->
+          <div class="persona-voice-plate aspect-square rounded-lg relative overflow-hidden border border-rule text-ivory isolate w-full max-w-[360px] order-1 lg:order-2">
+            <img
+              src="/assets/personas/support-voice-hero.png?v=1"
+              alt=""
+              class="absolute inset-0 h-full w-full object-cover object-center"
+              width="1024"
+              height="1024"
+              decoding="async"
+            />
+            <div class="persona-voice-plate-scrim absolute inset-0" aria-hidden="true"></div>
+            <div class="relative z-10 flex h-full min-h-[280px] flex-col justify-between p-2xl sm:min-h-[360px]">
+              <div class="flex items-center justify-between gap-md">
+                <span class="persona-voice-plate-text font-mono text-mono-label uppercase text-ivory/90">02 · Voice</span>
+                <span class="persona-voice-plate-text font-mono text-mono-label uppercase text-ivory/90">Copper</span>
+              </div>
+              <div class="flex items-center justify-center py-lg sm:py-xl pointer-events-none">
+                <span class="persona-voice-plate-g font-serif text-monogram-display select-none" aria-hidden="true">C</span>
+              </div>
+              <div class="flex items-center justify-between gap-md border-t border-ivory/25 pt-md">
+                <span class="persona-voice-plate-text font-mono text-mono-label uppercase text-ivory/90">Support</span>
+                <span class="persona-voice-plate-text text-right font-mono text-mono-label uppercase text-ivory/90">Warm · Patient</span>
+              </div>
             </div>
           </div>
         </div>
