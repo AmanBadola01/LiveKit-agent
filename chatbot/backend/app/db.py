@@ -5,6 +5,8 @@ Postgres URLs may use any of postgres://, postgresql://, or
 postgresql+asyncpg:// -- the first two are normalized to the async driver,
 so values can be copied verbatim from the login app's DATABASE_URL.
 """
+from sqlalchemy import inspect as sa_inspect
+from sqlalchemy import text
 from sqlalchemy.exc import NoSuchModuleError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
@@ -74,11 +76,25 @@ def login_session():
     return _login_factory()
 
 
+def _ensure_persona_columns(sync_conn) -> None:
+    insp = sa_inspect(sync_conn)
+    tables = set(insp.get_table_names())
+    if "chats" in tables:
+        chat_cols = {c["name"] for c in insp.get_columns("chats")}
+        if "persona" not in chat_cols:
+            sync_conn.execute(text("ALTER TABLE chats ADD COLUMN persona VARCHAR(32)"))
+    if "messages" in tables:
+        msg_cols = {c["name"] for c in insp.get_columns("messages")}
+        if "persona" not in msg_cols:
+            sync_conn.execute(text("ALTER TABLE messages ADD COLUMN persona VARCHAR(32)"))
+
+
 async def init_chatbot_db() -> None:
     """Create chatbot-owned tables. Never touches the login database."""
     assert _chat_engine is not None, "engines not initialized"
     async with _chat_engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_ensure_persona_columns)
 
 
 async def init_login_mirror_db() -> None:
