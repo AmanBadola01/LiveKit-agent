@@ -25,6 +25,7 @@ body.agent-journal {
   overflow: hidden;
 }
 .agent-main-col {
+  position: relative;
   min-height: 0;
   overflow: hidden;
 }
@@ -59,6 +60,7 @@ body.agent-journal {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+  padding-bottom: 7.5rem;
 }
 .agent-workspace-row nav[aria-label="Conversation history"] {
   overflow-y: auto;
@@ -423,8 +425,19 @@ body.agent-journal {
 }
 
 .composer-foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  padding-top: 12px;
+  padding-bottom: max(12px, env(safe-area-inset-bottom, 0px));
   background: transparent !important;
   border-color: transparent !important;
+  pointer-events: none;
+}
+.composer-foot > * {
+  pointer-events: auto;
 }
 .composer-upload {
   margin-top: 10px;
