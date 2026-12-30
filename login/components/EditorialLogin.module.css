@@ -15,9 +15,11 @@
   --copper-light: #d48455;
   --copper-text: #9b4e20;
   --rule: #d9d2c3;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
   display: grid;
+  grid-template-rows: minmax(0, 38fr) minmax(0, 62fr);
   grid-template-columns: 1fr;
   font-family: "Inter", system-ui, sans-serif;
   color: var(--ink-text);
@@ -26,25 +28,27 @@
 
 @media (min-width: 1024px) {
   .page {
+    grid-template-rows: 1fr;
     grid-template-columns: 45fr 55fr;
-    min-height: 1024px;
   }
 }
 
 .brand {
   background: var(--ink);
   color: var(--ivory);
-  padding: 32px 48px;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(20px, 3vh, 32px) clamp(24px, 4vw, 48px);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 48px;
+  gap: clamp(12px, 2vh, 24px);
   border-bottom: 1px solid rgba(237, 232, 220, 0.1);
 }
 
 @media (min-width: 1024px) {
   .brand {
-    padding: 48px 64px;
+    padding: clamp(28px, 4vh, 48px) clamp(40px, 4vw, 64px);
     border-bottom: none;
     border-right: 1px solid rgba(237, 232, 220, 0.1);
   }
@@ -95,19 +99,22 @@
 .brandMid {
   display: flex;
   flex-direction: column;
-  gap: 32px;
-  padding: 32px 0;
+  gap: clamp(12px, 2.5vh, 32px);
+  padding: clamp(0px, 1vh, 24px) 0;
+  flex: 1;
+  min-height: 0;
+  justify-content: center;
 }
 
 .rings {
-  width: 160px;
-  height: 160px;
+  width: clamp(72px, 14vh, 160px);
+  height: clamp(72px, 14vh, 160px);
   flex-shrink: 0;
 }
 
 .brandHeadline {
   font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(2rem, 5vw, 56px);
+  font-size: clamp(1.35rem, 4.5vw, 56px);
   font-weight: 600;
   line-height: 1.05;
   letter-spacing: -0.03em;
@@ -138,7 +145,9 @@
 
 .formPanel {
   background: var(--paper);
-  padding: 48px 24px;
+  min-height: 0;
+  overflow: hidden;
+  padding: clamp(16px, 3vh, 48px) clamp(20px, 4vw, 24px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -146,16 +155,18 @@
 
 @media (min-width: 1024px) {
   .formPanel {
-    padding: 48px 64px;
+    padding: clamp(24px, 4vh, 48px) clamp(40px, 4vw, 64px);
   }
 }
 
 .formInner {
   width: 100%;
   max-width: 400px;
+  max-height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 24px;
+  gap: clamp(10px, 1.8vh, 20px);
+  overflow: hidden;
 }
 
 .formHeader {
@@ -166,7 +177,7 @@
 
 .formTitle {
   font-family: "Fraunces", Georgia, serif;
-  font-size: clamp(1.75rem, 4vw, 40px);
+  font-size: clamp(1.5rem, 3.5vw, 40px);
   font-weight: 500;
   line-height: 1.12;
   letter-spacing: -0.02em;
@@ -176,8 +187,8 @@
 
 .formSubtitle {
   margin: 0;
-  font-size: 16px;
-  line-height: 1.55;
+  font-size: clamp(14px, 1.8vh, 16px);
+  line-height: 1.45;
   color: var(--muted);
 }
 
@@ -204,7 +215,7 @@
 }
 
 .input {
-  height: 48px;
+  height: clamp(42px, 6vh, 48px);
   width: 100%;
   border-radius: 8px;
   border: 1px solid var(--rule);
@@ -278,7 +289,7 @@
 }
 
 .primaryBtn {
-  height: 48px;
+  height: clamp(42px, 6vh, 48px);
   width: 100%;
   border: none;
   border-radius: 8px;
@@ -328,7 +339,7 @@
 }
 
 .googleBtn {
-  height: 48px;
+  height: clamp(42px, 6vh, 48px);
   width: 100%;
   border-radius: 8px;
   border: 1px solid var(--rule);
