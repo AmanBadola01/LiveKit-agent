@@ -475,14 +475,26 @@ function personaLetter(id) {
   return (name.trim().charAt(0) || "V").toUpperCase();
 }
 
+/** API stores UTC but often serializes without a Z; naive strings must be read as UTC. */
+function parseMsgInstant(raw) {
+  if (raw == null || raw === "") return null;
+  if (raw instanceof Date) return Number.isNaN(raw.getTime()) ? null : raw;
+  let s = String(raw).trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:/.test(s)) s = `${s.replace(" ", "T")}`;
+  const hasTz = /[zZ]$|[+-]\d{2}:?\d{2}$/.test(s);
+  const d = new Date(hasTz ? s : `${s}Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function formatMsgTime(iso) {
-  if (!iso) return "";
-  try {
-    const d = new Date(iso);
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  } catch {
-    return "";
-  }
+  const d = parseMsgInstant(iso);
+  if (!d) return "";
+  return d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+}
+
+function msgTimeNow() {
+  return new Date().toISOString();
 }
 
 function addBubble(role, text, model, meta = {}) {
@@ -844,7 +856,10 @@ function connectWs() {
       }
       clearSpeechQueue();
       state.ttsOrder = 0;
-      state.streamEl = addBubble("assistant", "");
+      state.streamEl = addBubble("assistant", "", null, {
+        created_at: msgTimeNow(),
+        persona: state.chatPersona,
+      });
       state.streamEl._md = "";
       setBusy(true);
     } else if (msg.type === "token") {
@@ -898,7 +913,7 @@ function connectWs() {
 
 function sendMessage(text) {
   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) connectWs();
-  addBubble("user", text);
+  addBubble("user", text, null, { created_at: msgTimeNow() });
   els.chatMsg.textContent = "";
   setBusy(true);
   const payload = { type: "message", text };
