@@ -28,9 +28,29 @@ body.agent-journal {
   min-height: 0;
   overflow: hidden;
 }
+.agent-doc-bar {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
 .agent-doc-header {
   width: 100%;
   max-width: 1020px;
+}
+.agent-doc-title-row h1 {
+  margin: 0;
+}
+.doc-header-area:empty {
+  display: none;
+}
+.agent-doc-persona #persona-stack .persona-pick.active {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.agent-doc-persona #persona-stack .persona-pick:not(.active) {
+  width: 24px;
+  height: 24px;
+  font-size: 11px;
 }
 #chatPanel {
   flex: 1 1 auto;
