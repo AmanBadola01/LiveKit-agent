@@ -48,7 +48,7 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet" />
-  <link rel="stylesheet" href="/voice.css?v=voice-journal-1" />
+  <link rel="stylesheet" href="/voice.css?v=voice-journal-2" />
 </head>
 <body class="voice-journal bg-ink text-ivory font-sans antialiased selection:bg-teal/25 selection:text-ivory">
   <p id="voiceLogin" class="voice-login" hidden>
@@ -88,9 +88,9 @@
     </header>
 
     <div class="voice-shell-grid flex-1 grid grid-cols-1 lg:grid-cols-[3fr_2fr] min-h-0 overflow-hidden">
-      <main class="flex flex-col justify-between px-3xl py-2xl bg-ink min-h-0 overflow-hidden">
-        <div class="flex-1 flex flex-col items-center justify-center gap-2xl text-center py-lg min-h-0">
-          <div class="w-[240px] h-[240px] sm:w-[280px] sm:h-[280px] flex items-center justify-center shrink-0" aria-hidden="true">
+      <main class="voice-call-main flex flex-col px-md sm:px-3xl py-lg sm:py-2xl bg-ink min-h-0 overflow-hidden">
+        <div class="voice-call-stage flex-1 flex flex-col items-center justify-center gap-lg sm:gap-2xl text-center py-md sm:py-lg min-h-0 overflow-y-auto">
+          <div class="voice-call-orb w-[200px] h-[200px] sm:w-[280px] sm:h-[280px] flex items-center justify-center shrink-0" aria-hidden="true">
             <svg viewBox="0 0 280 280" class="w-full h-full" fill="none">
               <circle cx="140" cy="140" r="134" stroke="#D0814A" stroke-opacity="0.18" stroke-width="1" class="wave-ring-outer"></circle>
               <circle cx="140" cy="140" r="116" stroke="#D0814A" stroke-opacity="0.28" stroke-width="1" class="wave-ring-outer"></circle>
@@ -102,21 +102,21 @@
               <circle cx="140" cy="140" r="4" fill="#D0814A"></circle>
             </svg>
           </div>
-          <div class="flex flex-col items-center gap-md max-w-[56ch] px-md">
-            <h2 id="callStatus" class="font-serif italic text-call-status text-ivory">Connecting</h2>
-            <p id="liveCaption" class="font-sans text-live-caption text-ivory/90 text-pretty min-h-[3rem]"></p>
+          <div class="voice-call-caption flex flex-col items-center gap-sm sm:gap-md max-w-[56ch] w-full px-sm sm:px-md pb-sm">
+            <h2 id="callStatus" class="font-serif italic text-call-status text-ivory leading-tight">Connecting</h2>
+            <p id="liveCaption" class="font-sans text-base sm:text-live-caption text-ivory/90 text-pretty min-h-[2.5rem] sm:min-h-[3rem] max-w-full"></p>
           </div>
         </div>
-        <div class="pt-lg border-t border-rule flex flex-wrap items-center justify-center gap-xl shrink-0">
-          <button id="muteBtn" type="button" aria-pressed="false" disabled class="inline-flex items-center gap-sm px-xl py-md rounded border border-rule bg-panel hover:border-ivory/40 text-ivory font-sans text-sm font-medium transition-colors disabled:opacity-40 disabled:pointer-events-none">
+        <div class="voice-call-controls pt-md sm:pt-lg border-t border-rule grid grid-cols-1 min-[420px]:grid-cols-3 gap-sm sm:gap-md shrink-0 bg-ink">
+          <button id="muteBtn" type="button" aria-pressed="false" disabled class="inline-flex items-center justify-center gap-sm px-lg sm:px-xl py-md rounded border border-rule bg-panel hover:border-ivory/40 text-ivory font-sans text-sm font-medium transition-colors disabled:opacity-40 disabled:pointer-events-none w-full">
             <span id="muteIcon" class="material-symbols-outlined text-[18px]" aria-hidden="true">mic</span>
             <span id="muteLabel">Mute</span>
           </button>
-          <button id="endCallBtn" type="button" class="inline-flex items-center gap-sm px-2xl py-lg rounded bg-end-red hover:bg-end-red-hover text-white font-sans text-base font-medium transition-colors">
+          <button id="endCallBtn" type="button" class="inline-flex items-center justify-center gap-sm px-xl sm:px-2xl py-md sm:py-lg rounded bg-end-red hover:bg-end-red-hover text-white font-sans text-sm sm:text-base font-medium transition-colors w-full min-[420px]:order-none order-first">
             <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call_end</span>
             <span>End call</span>
           </button>
-          <button id="backToTextBtn" type="button" class="inline-flex items-center gap-sm px-xl py-md rounded border border-rule bg-panel hover:border-ivory/40 text-ivory font-sans text-sm font-medium transition-colors">
+          <button id="backToTextBtn" type="button" class="inline-flex items-center justify-center gap-sm px-lg sm:px-xl py-md rounded border border-rule bg-panel hover:border-ivory/40 text-ivory font-sans text-sm font-medium transition-colors w-full">
             <span class="material-symbols-outlined text-[18px] text-teal" aria-hidden="true">edit_note</span>
             <span>Back to text</span>
           </button>
@@ -139,10 +139,13 @@
     </div>
   </div>
 
-  <p id="voiceMsg" class="voice-error" role="alert"></p>
+  <div id="voiceMsgBar" class="voice-msg-bar" hidden>
+    <p id="voiceMsg" class="voice-error-text" role="alert"></p>
+    <button id="retryMicBtn" type="button" class="voice-retry-btn" hidden>Try microphone again</button>
+  </div>
   <p id="voiceStatus" class="sr-only">Voice call</p>
 
   <script src="https://cdn.jsdelivr.net/npm/livekit-client@2/dist/livekit-client.umd.min.js"></script>
-  <script src="/voice.js?v=voice-journal-2"></script>
+  <script src="/voice.js?v=voice-journal-3"></script>
 </body>
 </html>
