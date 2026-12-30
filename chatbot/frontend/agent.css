@@ -60,7 +60,7 @@ body.agent-journal {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: 7.5rem;
+  padding-bottom: calc(var(--composer-inset, 7.5rem) + env(safe-area-inset-bottom, 0px));
 }
 .agent-workspace-row nav[aria-label="Conversation history"] {
   overflow-y: auto;
@@ -520,7 +520,7 @@ body.agent-journal {
     min-width: 0;
   }
   #chatPanel {
-    padding-bottom: 6.5rem;
+    padding-bottom: calc(var(--composer-inset, 6.5rem) + env(safe-area-inset-bottom, 0px));
   }
   .journal-entry-grid {
     grid-template-columns: minmax(0, 1fr);
