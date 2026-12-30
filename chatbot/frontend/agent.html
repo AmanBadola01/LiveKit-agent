@@ -1,70 +1,173 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Agent — Vocari Chat</title>
-  <link rel="stylesheet" href="/styles.css" />
+<!DOCTYPE html><html lang="en" data-vocari-agent="journal-v1"><head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-store, must-revalidate">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vocari — Agent</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            ink: "#0E1F1C",
+            ivory: "#EDE8DC",
+            "ivory-muted": "#A39F93",
+            paper: "#F4F0E6",
+            "ink-text": "#141B19",
+            muted: "#626A65",
+            primary: "#0F5C56",
+            copper: "#A85A2A",
+            "copper-text": "#9B4E20",
+            rule: "#D9D2C3",
+          },
+          fontFamily: {
+            serif: ['"Fraunces"', "Georgia", "serif"],
+            sans: ['"Inter"', "sans-serif"],
+            mono: ['"IBM Plex Mono"', "monospace"],
+          },
+          fontSize: {
+            "chat-title": ["36px", { lineHeight: "1.15", letterSpacing: "-0.025em", fontWeight: "600" }],
+            question: ["24px", { lineHeight: "1.3", letterSpacing: "-0.015em", fontWeight: "500" }],
+            "answer-heading": ["17px", { lineHeight: "1.45", fontWeight: "700" }],
+            "answer-body": ["16px", { lineHeight: "1.7", fontWeight: "400" }],
+            "mono-label": ["11px", { lineHeight: "1.4", letterSpacing: "0.08em", fontWeight: "500" }],
+          },
+          spacing: {
+            xs: "4px",
+            sm: "8px",
+            md: "12px",
+            lg: "16px",
+            xl: "24px",
+            "2xl": "32px",
+            "3xl": "48px",
+          },
+          borderRadius: {
+            sm: "4px",
+            DEFAULT: "8px",
+            lg: "12px",
+            full: "9999px",
+          },
+        },
+      },
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="/agent.css?v=journal-3" />
 </head>
-<body class="page-agent">
-  <video class="bg-video" autoplay muted loop playsinline preload="auto" aria-hidden="true" poster="https://d2ol7oe51mr4n9.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/130837c4-0244-4f37-9c61-8d801d93fd29.jpg" src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260912_104303_0c6d60b2-9353-408e-9449-585108a22fb5.mp4"></video>
-  <div class="bg-veil" aria-hidden="true"></div>
-  <header class="topbar topbar-product">
-    <div class="brand">
-      <a href="/index.html" class="brand-link" aria-label="Vocari Chat home">
-        <span class="brand-dot" aria-hidden="true"></span>
-        <strong>Vocari Chat</strong>
+<body class="bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
+  <div id="layout" class="min-h-screen flex flex-col bg-paper" hidden>
+
+    <nav aria-label="Primary navigation" class="sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10 px-xl py-md flex items-center justify-between gap-xl shrink-0">
+      <a href="/index.html" class="flex items-baseline gap-sm">
+        <span class="font-serif text-question text-ivory tracking-tight">Vocari</span>
+        <span class="font-mono text-mono-label uppercase text-ivory-muted">Journal</span>
       </a>
-    </div>
-    <nav class="site-nav" aria-label="Site">
-      <a class="site-link" href="/index.html">Home</a>
-      <a class="site-link site-link-active" href="/agent.html" aria-current="page">Agent</a>
-      <a class="site-link" href="/personas.html">Personas</a>
-      <a class="site-link" href="/about.html">About</a>
+      <div class="flex items-center gap-xl">
+        <a href="/index.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Home</a>
+        <a href="/agent.html" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Agent</a>
+        <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
+        <a href="/about.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">About</a>
+      </div>
     </nav>
-    <nav class="mode-toggle" aria-label="Chat mode">
-      <span class="mode mode-active">
-        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-1.1 4.2 8.5 8.5 0 0 1-7.4 4.3 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.6A8.4 8.4 0 0 1 3 11.5 8.5 8.5 0 0 1 11.5 3 8.5 8.5 0 0 1 21 11.5z"/></svg>
-        Chat
-      </span>
-      <a class="mode" href="/voice.html" id="voiceModeLink">
-        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 10v4"/><path d="M8 8v8"/><path d="M12 5v14"/><path d="M16 9v6"/><path d="M20 11v2"/></svg>
-        Voice
-      </a>
-    </nav>
-    <div class="topbar-end">
-      <button id="speakerBtn" type="button" class="btn-speaker" hidden aria-pressed="true">Speaker on</button>
-      <span id="userLine" class="user-email"></span>
-      <button id="logoutBtn" type="button" class="btn-signout" hidden>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
-        Sign out
-      </button>
-    </div>
-  </header>
-  <div id="layout" class="app-shell" hidden>
-    <aside id="side" class="sidebar">
-      <button id="newChatBtn" type="button" class="btn-new-chat">+ New chat</button>
-      <ul id="chatList" class="chat-list"></ul>
-    </aside>
-    <main id="chatPanel" class="chat-main">
-      <div id="docArea" class="doc-area"></div>
-      <ol id="messages" class="messages-thread"></ol>
-      <div id="emptyHint" class="empty-hint" hidden>Attach a PDF with the paperclip, or just start chatting.</div>
-      <p id="speakLine" class="speak-line" hidden aria-live="polite"></p>
-      <div id="typingRow" class="typing-row" hidden aria-hidden="true"><span class="dot"></span><span class="dot"></span><span class="dot"></span></div>
-      <form id="composer" class="composer">
-        <button type="button" id="attachBtn" class="composer-attach" title="Attach a PDF" aria-label="Attach PDF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
-        <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden />
-        <div class="composer-field">
-          <textarea id="box" rows="1" maxlength="4000" placeholder="Message Vocari..." aria-label="Message"></textarea>
+
+    <div class="flex flex-1 min-h-0 bg-paper">
+      <aside id="side" class="w-[260px] shrink-0 bg-ink text-ivory flex flex-col justify-between border-r border-ivory/10 min-h-0">
+        <div class="p-xl flex flex-col gap-xl flex-1 min-h-0 overflow-hidden">
+          <div class="flex items-center justify-between px-xs shrink-0">
+            <span class="font-mono text-mono-label uppercase text-ivory-muted">Conversations</span>
+            <span class="material-symbols-outlined text-[16px] text-ivory-muted" aria-hidden="true">search</span>
+          </div>
+          <button id="newChatBtn" type="button" class="w-full inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-ivory/10 text-ivory border border-ivory/15 hover:bg-ivory/15 transition-colors font-sans text-sm font-medium shrink-0">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span>New conversation</span>
+          </button>
+          <nav aria-label="Conversation history" class="flex-1 overflow-y-auto min-h-0 flex flex-col gap-md">
+            <ul id="chatList" class="chat-list editorial-chat-list flex flex-col gap-xs m-0 p-0"></ul>
+          </nav>
         </div>
-        <button id="sendBtn" type="submit" class="composer-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4 22-7z"/></svg></button>
-        <button id="stopBtn" type="button" class="composer-stop" hidden>Stop</button>
-      </form>
-      <p id="chatMsg" class="chat-error" role="alert"></p>
-    </main>
+        <div class="p-xl border-t border-ivory/10 flex flex-col gap-md shrink-0">
+          <button id="memoryBtn" type="button" class="w-full flex items-center justify-between px-sm py-sm rounded text-ivory/85 hover:text-ivory hover:bg-ivory/5 transition-colors">
+            <span class="flex items-center gap-sm">
+              <span class="material-symbols-outlined text-[18px] text-ivory-muted" aria-hidden="true">bookmarks</span>
+              <span class="font-sans text-sm font-medium">Memory</span>
+            </span>
+            <span id="memoryCount" class="font-mono text-mono-label text-ivory-muted tabular-nums">0</span>
+          </button>
+          <div id="memoryPanel" class="memory-panel" hidden>
+            <ul id="memoryList" class="memory-list"></ul>
+            <button id="memoryClearBtn" type="button" class="memory-clear-btn">Clear all memory</button>
+          </div>
+          <div class="flex items-center justify-between gap-sm px-sm">
+            <div class="flex items-center gap-sm min-w-0">
+              <div id="userAvatar" class="w-8 h-8 rounded-full bg-primary text-ivory flex items-center justify-center shrink-0 border border-ivory/15 font-mono text-mono-label">?</div>
+              <div class="flex flex-col min-w-0">
+                <span id="userNameLine" class="font-sans text-sm font-medium text-ivory truncate"></span>
+                <span id="userLine" class="font-mono text-mono-label text-ivory-muted truncate"></span>
+              </div>
+            </div>
+            <button id="speakerBtn" type="button" class="inline-flex items-center justify-center w-8 h-8 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" title="Toggle spoken replies" hidden aria-label="Toggle spoken replies">
+              <span class="material-symbols-outlined text-[18px]">volume_up</span>
+            </button>
+            <button id="logoutBtn" type="button" class="inline-flex items-center justify-center w-8 h-8 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" hidden aria-label="Sign out">
+              <span class="material-symbols-outlined text-[18px]">logout</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <div class="flex-1 min-w-0 flex flex-col justify-between bg-paper min-h-0">
+        <header class="px-3xl pt-2xl pb-xl border-b border-rule flex items-end justify-between gap-xl shrink-0">
+          <div class="flex flex-col gap-xs min-w-0 flex-1">
+            <span id="chatDocMeta" class="font-mono text-mono-label uppercase text-muted">TEXT THREAD</span>
+            <h1 id="chatTitle" class="font-serif text-chat-title text-ink-text truncate">New conversation</h1>
+            <div id="docArea" class="doc-header-area flex items-center gap-sm pt-xs min-h-[20px]"></div>
+          </div>
+          <div class="flex items-center gap-md shrink-0">
+            <div id="persona-stack" class="flex items-center -space-x-2" role="group" aria-label="Active persona"></div>
+            <div class="flex flex-col">
+              <span class="font-mono text-mono-label uppercase text-muted">Persona</span>
+              <span id="activePersonaName" class="font-sans text-sm font-semibold text-ink-text">General Assistant</span>
+            </div>
+          </div>
+        </header>
+
+        <main id="chatPanel" class="flex-1 overflow-y-auto px-3xl py-2xl min-h-0">
+          <div class="max-w-[1020px] flex flex-col gap-2xl">
+            <div id="emptyHint" class="editorial-empty" hidden>Attach a PDF with the paperclip, or ask a question below.</div>
+            <ol id="messages" class="messages-thread editorial-journal list-none m-0 p-0 flex flex-col gap-0"></ol>
+            <div id="typingRow" class="editorial-typing py-md" hidden aria-hidden="true"><span></span><span></span><span></span></div>
+            <p id="speakLine" class="speak-line font-mono text-mono-label text-muted" hidden aria-live="polite"></p>
+            <p id="chatMsg" class="chat-error" role="alert"></p>
+          </div>
+        </main>
+
+        <div class="px-3xl pb-xl pt-md sticky bottom-0 bg-paper shrink-0">
+          <div class="max-w-[700px]">
+            <form id="composer" class="rounded-lg bg-ink text-ivory dock-shadow px-lg py-md flex items-center gap-md border border-ivory/10">
+              <button type="button" id="attachBtn" class="inline-flex items-center justify-center w-9 h-9 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" aria-label="Attach PDF">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">attach_file</span>
+              </button>
+              <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+              <div class="flex-1 min-w-0 flex items-center gap-sm">
+                <span id="composerDocChip" class="inline-flex items-center gap-xs px-sm py-xs rounded-sm bg-ivory/10 text-ivory border border-ivory/15 shrink-0 max-w-[45%]" hidden>
+                  <span class="font-mono text-mono-label lowercase truncate composer-chip-name"></span>
+                </span>
+                <textarea id="box" rows="1" maxlength="4000" placeholder="Ask about your document…" aria-label="Ask about your document" class="flex-1 min-w-0 bg-transparent border-0 p-xs font-sans text-sm text-ivory placeholder:text-ivory-muted resize-none focus:ring-0 focus:outline-none max-h-32"></textarea>
+              </div>
+              <button id="sendBtn" type="submit" class="inline-flex items-center justify-center w-9 h-9 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" aria-label="Send message">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_upward</span>
+              </button>
+              <button id="stopBtn" type="button" class="editorial-stop-btn shrink-0" hidden>Stop</button>
+              <a id="voiceModeLink" href="/voice.html" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-copper text-ivory hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ivory/40 transition-opacity shrink-0 mode-disabled" aria-label="Start voice call">
+                <span class="material-symbols-outlined text-[22px]" aria-hidden="true">graphic_eq</span>
+              </a>
+              <button type="button" id="micBtn" hidden tabindex="-1" aria-hidden="true"></button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
-  <script src="/app.js?v=site-agent-1"></script>
-  <script>(function(){var v=document.querySelector("video.bg-video");var q=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)");if(!v||!q)return;function sync(){if(q.matches)v.pause();else{var p=v.play();if(p)p.catch(function(){});}}sync();if(q.addEventListener)q.addEventListener("change",sync);else q.addListener(sync);})();</script>
-</body>
-</html>
+  <script src="/app.js?v=journal-3"></script>
+</body></html>
