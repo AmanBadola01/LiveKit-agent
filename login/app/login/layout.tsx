@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import "./login-route.css";
 
 export const metadata: Metadata = {
   title: "Vocari — Welcome back",
