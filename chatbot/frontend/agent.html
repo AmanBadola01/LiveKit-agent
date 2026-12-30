@@ -53,10 +53,10 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/agent.css?v=journal-3" />
+  <link rel="stylesheet" href="/agent.css?v=journal-4" />
 </head>
-<body class="bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
-  <div id="layout" class="min-h-screen flex flex-col bg-paper" hidden>
+<body class="agent-journal bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
+  <div id="layout" class="agent-shell h-screen max-h-screen flex flex-col bg-paper overflow-hidden" hidden>
 
     <nav aria-label="Primary navigation" class="sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10 px-xl py-md flex items-center justify-between gap-xl shrink-0">
       <a href="/index.html" class="flex items-baseline gap-sm">
@@ -71,8 +71,8 @@
       </div>
     </nav>
 
-    <div class="flex flex-1 min-h-0 bg-paper">
-      <aside id="side" class="w-[260px] shrink-0 bg-ink text-ivory flex flex-col justify-between border-r border-ivory/10 min-h-0">
+    <div class="agent-workspace-row flex flex-1 min-h-0 bg-paper overflow-hidden">
+      <aside id="side" class="agent-sidebar w-[260px] shrink-0 bg-ink text-ivory flex flex-col justify-between border-r border-ivory/10 min-h-0 h-full overflow-hidden">
         <div class="p-xl flex flex-col gap-xl flex-1 min-h-0 overflow-hidden">
           <div class="flex items-center justify-between px-xs shrink-0">
             <span class="font-mono text-mono-label uppercase text-ivory-muted">Conversations</span>
@@ -116,7 +116,7 @@
         </div>
       </aside>
 
-      <div class="flex-1 min-w-0 flex flex-col justify-between bg-paper min-h-0">
+      <div class="agent-main-col flex-1 min-w-0 flex flex-col bg-paper min-h-0 overflow-hidden">
         <header class="px-3xl pt-2xl pb-xl border-b border-rule flex items-end justify-between gap-xl shrink-0">
           <div class="flex flex-col gap-xs min-w-0 flex-1">
             <span id="chatDocMeta" class="font-mono text-mono-label uppercase text-muted">TEXT THREAD</span>
@@ -142,7 +142,7 @@
           </div>
         </main>
 
-        <div class="px-3xl pb-xl pt-md sticky bottom-0 bg-paper shrink-0">
+        <div class="px-3xl pb-xl pt-md bg-paper shrink-0 border-t border-rule/30">
           <div class="max-w-[700px]">
             <form id="composer" class="rounded-lg bg-ink text-ivory dock-shadow px-lg py-md flex items-center gap-md border border-ivory/10">
               <button type="button" id="attachBtn" class="inline-flex items-center justify-center w-9 h-9 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" aria-label="Attach PDF">
@@ -169,5 +169,5 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=journal-3"></script>
+  <script src="/app.js?v=journal-4"></script>
 </body></html>
