@@ -1,11 +1,12 @@
 /* Editorial Personas: auth chrome, preloaded voice samples, optional API sync. */
 "use strict";
 
+/** Pre-rendered intro lines (no live TTS). Files: assets/personas/{id}-intro.mp3 */
 const PERSONA_SAMPLES = {
-  general: "/assets/personas/general-sample.wav",
-  support: "/assets/personas/support-sample.wav",
-  technical: "/assets/personas/technical-sample.wav",
-  sales: "/assets/personas/sales-sample.wav",
+  general: "/assets/personas/general-intro.mp3",
+  support: "/assets/personas/support-intro.mp3",
+  technical: "/assets/personas/technical-intro.mp3",
+  sales: "/assets/personas/sales-intro.mp3",
 };
 
 let activeVoiceBtn = null;
