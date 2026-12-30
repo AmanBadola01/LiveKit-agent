@@ -4,9 +4,17 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { AUTH_BASE } from "./paths";
 
-// postLoginUrl reads the landing (NEXT_PUBLIC_POST_LOGIN_URL or login home).
+/** Chat UI on the same origin as the login proxy (not the login app root). */
+export const DEFAULT_POST_LOGIN_PATH = "/agent.html";
+
+// postLoginUrl reads NEXT_PUBLIC_POST_LOGIN_URL, else same-origin chat (never /auth/).
 export function postLoginUrl(): string {
-  return process.env.NEXT_PUBLIC_POST_LOGIN_URL || `${AUTH_BASE}/`;
+  const fromEnv = process.env.NEXT_PUBLIC_POST_LOGIN_URL?.trim();
+  if (fromEnv) return fromEnv;
+  if (typeof window !== "undefined") {
+    return `${window.location.origin}${DEFAULT_POST_LOGIN_PATH}`;
+  }
+  return DEFAULT_POST_LOGIN_PATH;
 }
 
 // marketingHomeUrl is the public marketing home (chatbot index), not the login app root.
