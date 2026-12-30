@@ -54,30 +54,61 @@
   </script>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/agent.css?v=journal-13" />
+  <link rel="stylesheet" href="/agent.css?v=journal-16" />
+  <link rel="stylesheet" href="/editorial-responsive.css?v=er-2" />
 </head>
 <body class="agent-journal bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
-  <div id="layout" class="agent-shell h-screen max-h-screen flex flex-col bg-paper overflow-hidden" hidden>
+  <div id="layout" class="agent-shell bg-paper overflow-hidden" hidden>
 
-    <nav aria-label="Primary navigation" class="sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10 px-xl py-md flex items-center justify-between gap-xl shrink-0">
-      <a href="/index.html" class="flex items-baseline gap-sm">
-        <span class="font-serif text-question text-ivory tracking-tight">Vocari</span>
-        <span class="font-mono text-mono-label uppercase text-ivory-muted">Journal</span>
-      </a>
-      <div class="flex items-center gap-xl">
-        <a href="/index.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Home</a>
-        <a href="/agent.html" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Agent</a>
-        <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
-        <a href="/about.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">About</a>
-      </div>
-    </nav>
+    <div id="sidebarBackdrop" class="agent-sidebar-backdrop" hidden aria-hidden="true"></div>
 
-    <div class="agent-workspace-row flex flex-1 min-h-0 bg-paper overflow-hidden">
-      <aside id="side" class="agent-sidebar w-[260px] shrink-0 bg-ink text-ivory flex flex-col justify-between border-r border-ivory/10 min-h-0 h-full overflow-hidden">
+    <header class="agent-chrome">
+      <nav aria-label="Primary navigation" class="agent-top-nav bg-ink text-ivory border-b border-ivory/10 px-md sm:px-xl lg:px-3xl py-md flex items-center justify-between gap-md shrink-0">
+        <a href="/index.html" class="flex items-baseline gap-sm min-w-0">
+          <span class="font-serif text-question text-ivory tracking-tight">Vocari</span>
+          <span class="font-mono text-mono-label uppercase text-ivory-muted hidden sm:inline">Journal</span>
+        </a>
+        <button type="button" id="siteNavToggle" class="site-nav-toggle agent-site-nav-toggle" aria-expanded="false" aria-controls="siteNavDrawer" aria-label="Open menu">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+        <div class="agent-nav-links items-center gap-xl">
+          <a href="/index.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Home</a>
+          <a href="/agent.html" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Agent</a>
+          <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
+          <a href="/about.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">About</a>
+        </div>
+      </nav>
+      <div id="siteNavBackdrop" class="site-nav-backdrop agent-site-nav-backdrop" hidden></div>
+      <aside id="siteNavDrawer" class="site-nav-drawer agent-site-nav-drawer" hidden aria-label="Mobile navigation">
+        <div class="site-nav-drawer-head">
+          <span class="font-mono text-mono-label uppercase text-ivory-muted">Menu</span>
+          <button type="button" id="siteNavClose" class="site-nav-toggle" aria-label="Close menu">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <a href="/index.html">Home</a>
+        <a href="/agent.html" aria-current="page">Agent</a>
+        <a href="/personas.html">Personas</a>
+        <a href="/about.html">About</a>
+        <span id="siteNavUserLine" class="site-nav-user" aria-live="polite"></span>
+        <button type="button" id="siteNavLogout" class="site-nav-logout" hidden>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          Sign out
+        </button>
+      </aside>
+    </header>
+
+    <div class="agent-workspace-row flex min-h-0 bg-paper overflow-hidden">
+      <aside id="side" class="agent-sidebar w-[260px] shrink-0 bg-ink text-ivory flex flex-col justify-between border-r border-ivory/10 min-h-0 h-full overflow-hidden" aria-label="Conversation sidebar">
         <div class="p-xl flex flex-col gap-xl flex-1 min-h-0 overflow-hidden">
-          <div class="flex items-center justify-between px-xs shrink-0">
+          <div class="flex items-center justify-between px-xs shrink-0 gap-sm">
             <span class="font-mono text-mono-label uppercase text-ivory-muted">Conversations</span>
-            <span class="material-symbols-outlined text-[16px] text-ivory-muted" aria-hidden="true">search</span>
+            <div class="flex items-center gap-xs">
+              <span class="material-symbols-outlined text-[16px] text-ivory-muted hidden lg:inline" aria-hidden="true">search</span>
+              <button type="button" id="sidebarCloseBtn" class="agent-sidebar-close lg:hidden inline-flex items-center justify-center w-8 h-8 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10" aria-label="Close conversation list">
+                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+              </button>
+            </div>
           </div>
           <button id="newChatBtn" type="button" class="w-full inline-flex items-center justify-center gap-sm px-md py-sm rounded bg-ivory/10 text-ivory border border-ivory/15 hover:bg-ivory/15 transition-colors font-sans text-sm font-medium shrink-0">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
@@ -88,17 +119,6 @@
           </nav>
         </div>
         <div class="p-xl border-t border-ivory/10 flex flex-col gap-md shrink-0">
-          <button id="memoryBtn" type="button" class="w-full flex items-center justify-between px-sm py-sm rounded text-ivory/85 hover:text-ivory hover:bg-ivory/5 transition-colors">
-            <span class="flex items-center gap-sm">
-              <span class="material-symbols-outlined text-[18px] text-ivory-muted" aria-hidden="true">bookmarks</span>
-              <span class="font-sans text-sm font-medium">Memory</span>
-            </span>
-            <span id="memoryCount" class="font-mono text-mono-label text-ivory-muted tabular-nums">0</span>
-          </button>
-          <div id="memoryPanel" class="memory-panel" hidden>
-            <ul id="memoryList" class="memory-list"></ul>
-            <button id="memoryClearBtn" type="button" class="memory-clear-btn">Clear all memory</button>
-          </div>
           <div class="flex items-center justify-between gap-sm px-sm">
             <div class="flex items-center gap-sm min-w-0">
               <div id="userAvatar" class="w-8 h-8 rounded-full bg-primary text-ivory flex items-center justify-center shrink-0 border border-ivory/15 font-mono text-mono-label">?</div>
@@ -118,8 +138,11 @@
       </aside>
 
       <div class="agent-main-col flex-1 min-w-0 flex flex-col bg-paper min-h-0 overflow-hidden">
-        <header class="agent-doc-bar px-3xl py-md border-b border-rule shrink-0">
-          <div class="agent-doc-header max-w-[1020px] w-full flex items-center justify-between gap-lg">
+        <header class="agent-doc-bar px-md sm:px-3xl py-md border-b border-rule shrink-0">
+          <div class="agent-doc-header max-w-[1020px] w-full flex items-center justify-between gap-md sm:gap-lg">
+            <button type="button" id="sidebarOpenBtn" class="agent-sidebar-open lg:hidden inline-flex items-center justify-center w-9 h-9 rounded border border-rule text-ink-text hover:bg-paper-card shrink-0" aria-label="Open conversation list">
+              <span class="material-symbols-outlined text-[20px]" aria-hidden="true">menu</span>
+            </button>
             <div class="flex flex-col gap-0 min-w-0 flex-1 max-w-[700px]">
               <div class="agent-doc-title-row flex items-baseline gap-sm min-w-0">
                 <span id="chatDocMeta" class="font-mono text-mono-label uppercase text-muted shrink-0">TEXT THREAD</span>
@@ -134,7 +157,7 @@
           </div>
         </header>
 
-        <main id="chatPanel" class="flex-1 overflow-y-auto px-3xl py-2xl min-h-0">
+        <main id="chatPanel" class="flex-1 overflow-y-auto px-md sm:px-3xl py-xl sm:py-2xl min-h-0">
           <div class="max-w-[1020px] flex flex-col gap-2xl">
             <div id="emptyHint" class="editorial-empty" hidden>Attach a PDF with the paperclip, or ask a question below.</div>
             <ol id="messages" class="messages-thread editorial-journal list-none m-0 p-0 flex flex-col gap-0"></ol>
@@ -144,9 +167,9 @@
           </div>
         </main>
 
-        <div class="composer-foot px-3xl bg-transparent shrink-0 border-t border-transparent">
-          <div class="max-w-[700px]">
-            <form id="composer" class="rounded-lg bg-ink text-ivory dock-shadow px-lg py-md flex items-center gap-md border border-ivory/10">
+        <div class="composer-foot px-md sm:px-3xl bg-transparent shrink-0 border-t border-transparent">
+          <div class="composer-inner w-full max-w-[700px]">
+            <form id="composer" class="rounded-lg bg-ink text-ivory dock-shadow px-sm sm:px-lg py-sm sm:py-md flex items-end sm:items-center gap-sm sm:gap-md border border-ivory/10 min-w-0 w-full">
               <button type="button" id="attachBtn" class="inline-flex items-center justify-center w-9 h-9 rounded text-ivory-muted hover:text-ivory hover:bg-ivory/10 transition-colors shrink-0" aria-label="Attach PDF">
                 <span class="material-symbols-outlined text-[20px]" aria-hidden="true">attach_file</span>
               </button>
@@ -175,5 +198,7 @@
       </div>
     </div>
   </div>
-  <script src="/app.js?v=journal-9"></script>
+  <div id="userToastRoot" class="user-toast-root" hidden></div>
+  <script src="/editorial-nav.js?v=er-2"></script>
+  <script src="/app.js?v=journal-16"></script>
 </body></html>

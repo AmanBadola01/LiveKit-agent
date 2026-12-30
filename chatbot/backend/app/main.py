@@ -339,7 +339,12 @@ async def get_chat(chat_id: str, user: AuthUser = Depends(http_user)):
             updated_at=chat.updated_at,
             messages=[
                 MessageOut(
-                    id=m.id, role=m.role, content=m.content, model=m.model, created_at=m.created_at
+                    id=m.id,
+                    role=m.role,
+                    content=m.content,
+                    model=m.model,
+                    persona=getattr(m, "persona", None),
+                    created_at=m.created_at,
                 )
                 for m in msgs
             ],
@@ -549,6 +554,7 @@ async def run_turn(
 
         if chat is None:
             chat = await chats.create_chat(db, user.id, text.strip()[:60] or "New chat")
+        turn_persona = _persona_of(chat)
         _, user_pii = redact_pii(text)
         await chats.add_message(db, chat.id, "user", text, pii_found=user_pii)
         remembered = await memories.save_facts_from_user_message(
@@ -608,8 +614,15 @@ async def run_turn(
         answer = "".join(full)
         redacted_user, _ = redact_pii(text)
         redacted_answer, answer_pii = redact_pii(answer)
-        await chats.add_message(db, chat.id, "assistant", answer,
-                                pii_found=answer_pii, model=model)
+        await chats.add_message(
+            db,
+            chat.id,
+            "assistant",
+            answer,
+            pii_found=answer_pii,
+            model=model,
+            persona=turn_persona,
+        )
         await chats.touch_chat(db, chat)
         total_ms = int((time.monotonic() - t0) * 1000)
         await ws.send_json({"type": "done", "chat_id": chat.id, "model": model,

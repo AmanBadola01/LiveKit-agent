@@ -81,19 +81,22 @@
       box-shadow: 0 18px 44px rgba(14, 31, 28, 0.08);
     }
   </style>
+  <link rel="stylesheet" href="/editorial-responsive.css?v=er-1" />
 </head>
 <body class="bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
   <div class="min-h-screen flex flex-col bg-paper">
 
     <!-- 1. Navigation -->
-    <header class="sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10">
-      <div class="max-w-[1280px] mx-auto px-3xl py-md flex items-center justify-between gap-xl">
-        <a href="#top" class="flex items-baseline gap-sm">
+    <header class="sticky top-0 z-40 bg-ink text-ivory border-b border-ivory/10">
+      <div class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl py-md flex items-center justify-between gap-md">
+        <a href="#top" class="flex items-baseline gap-sm min-w-0">
           <span class="font-serif text-feature-title text-ivory tracking-tight">Vocari</span>
-          <span class="font-mono text-mono-label uppercase text-ivory-muted">Journal</span>
+          <span class="font-mono text-mono-label uppercase text-ivory-muted hidden sm:inline">Journal</span>
         </a>
-
-        <nav aria-label="Primary navigation" class="flex items-center gap-xl">
+        <button type="button" id="siteNavToggle" class="site-nav-toggle lg:hidden" aria-expanded="false" aria-controls="siteNavDrawer" aria-label="Open menu">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+        <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-xl">
           <a href="#top" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Home</a>
           <a href="/agent.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Agent</a>
           <a href="/personas.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Personas</a>
@@ -105,12 +108,30 @@
           </button>
         </nav>
       </div>
+      <div id="siteNavBackdrop" class="site-nav-backdrop lg:hidden" hidden></div>
+      <aside id="siteNavDrawer" class="site-nav-drawer lg:hidden" hidden aria-label="Mobile navigation">
+        <div class="site-nav-drawer-head">
+          <span class="font-mono text-mono-label uppercase text-ivory-muted">Menu</span>
+          <button type="button" id="siteNavClose" class="site-nav-toggle" aria-label="Close menu">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <a href="/index.html" aria-current="page">Home</a>
+        <a href="/agent.html">Agent</a>
+        <a href="/personas.html">Personas</a>
+        <a href="/about.html">About</a>
+        <span id="siteNavUserLine" class="site-nav-user" aria-live="polite"></span>
+        <button type="button" id="siteNavLogout" class="site-nav-logout" hidden>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          Sign out
+        </button>
+      </aside>
     </header>
 
     <main id="top" class="flex-1">
 
       <!-- 2. Hero: Split Layout, Left Aligned -->
-      <section class="max-w-[1280px] mx-auto px-3xl pt-4xl pb-5xl border-b border-rule">
+      <section class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl pt-4xl pb-5xl border-b border-rule">
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)] gap-4xl items-center">
 
           <!-- Left Column -->
@@ -223,7 +244,7 @@
       </section>
 
       <!-- 3. "What it does": Three Numbered Entries Separated by Thin Rules -->
-      <section id="features" class="max-w-[1280px] mx-auto px-3xl py-5xl">
+      <section id="features" class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl py-5xl">
         <div class="grid grid-cols-1 lg:grid-cols-[300px_minmax(0,1fr)] gap-3xl items-start">
           <div class="flex flex-col gap-sm">
             <span class="font-mono text-mono-label uppercase text-muted">How it works</span>
@@ -263,7 +284,7 @@
 
       <!-- 4. Personas: Dark Ink Band -->
       <section id="personas" class="bg-ink text-ivory py-5xl border-y border-ivory/10">
-        <div class="max-w-[1280px] mx-auto px-3xl flex flex-col gap-3xl">
+        <div class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl flex flex-col gap-3xl">
           <div class="flex flex-col md:flex-row md:items-end justify-between gap-lg pb-xl border-b border-ivory/15">
             <div class="flex flex-col gap-sm">
               <span class="font-mono text-mono-label uppercase text-ivory-muted">Personas</span>
@@ -335,7 +356,7 @@
       </section>
 
       <!-- 4. Closing CTA -->
-      <section class="max-w-[1280px] mx-auto px-3xl py-5xl">
+      <section class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl py-5xl">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-2xl py-2xl border-y border-rule">
           <h2 class="font-serif text-section-heading text-ink-text">
             Start your first thread.
@@ -351,7 +372,7 @@
 
     <!-- Editorial Footer -->
     <footer class="bg-ink text-ivory border-t-2 border-copper">
-      <div class="max-w-[1280px] mx-auto px-3xl pt-4xl pb-2xl flex flex-col gap-4xl">
+      <div class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl pt-4xl pb-2xl flex flex-col gap-4xl">
 
         <!-- Upper Editorial Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-3xl items-start">
@@ -411,6 +432,7 @@
   </div>
 
 
+  <script src="/editorial-nav.js?v=er-1"></script>
   <script src="/auth.js?v=home-3"></script>
   <script src="/home.js?v=home-3"></script>
 </body></html>

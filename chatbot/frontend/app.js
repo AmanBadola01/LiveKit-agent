@@ -15,6 +15,7 @@ const els = {
   chatList: document.getElementById("chatList"),
   newChatBtn: document.getElementById("newChatBtn"),
   docArea: document.getElementById("docArea"),
+  chatPanel: document.getElementById("chatPanel"),
   messages: document.getElementById("messages"),
   emptyHint: document.getElementById("emptyHint"),
   typingRow: document.getElementById("typingRow"),
@@ -45,6 +46,10 @@ const els = {
   composerUploadPct: document.getElementById("composerUploadPct"),
   composerUploadTrack: document.querySelector("#composerUpload .composer-upload-track"),
   micBtn: document.getElementById("micBtn"),
+  side: document.getElementById("side"),
+  sidebarOpenBtn: document.getElementById("sidebarOpenBtn"),
+  sidebarCloseBtn: document.getElementById("sidebarCloseBtn"),
+  sidebarBackdrop: document.getElementById("sidebarBackdrop"),
 };
 
 const EDITORIAL = document.documentElement.dataset.vocariAgent === "journal-v1";
@@ -54,6 +59,8 @@ const state = {
   chatId: null,
   streaming: false,
   streamEl: null,
+  /** In-flight WS reply: { chatId: string | null } (null = new chat until server assigns id). */
+  activeStream: null,
   loginAppUrl: "",
   doc: null,
   pollTimer: null,
@@ -66,7 +73,11 @@ const state = {
   preferredPersona: null,
   chatPersona: "general",
   personaCatalog: [],
+  bulkLoadingMessages: false,
+  stickToBottom: true,
 };
+
+let scrollChatRaf = 0;
 
 const VALID_PERSONAS = new Set(["general", "support", "technical", "sales"]);
 
@@ -243,7 +254,7 @@ async function setChatPersona(pid) {
   try {
     await api(`/api/chats/${state.chatId}`, { method: "PATCH", body: JSON.stringify({ persona: id }) });
   } catch (e) {
-    els.chatMsg.textContent = e.message || "Could not switch persona";
+    notifyUser(e.message || "Could not switch persona", { title: "Persona" });
   }
 }
 
@@ -265,7 +276,7 @@ async function refreshMemory() {
           await api(`/api/memories/${b.dataset.memId}`, { method: "DELETE" });
           await refreshMemory();
         } catch (e) {
-          els.chatMsg.textContent = e.message || "Could not delete memory";
+          notifyUser(e.message || "Could not delete memory", { title: "Memory" });
         }
       });
     });
@@ -298,9 +309,20 @@ function bindEditorialUi() {
       await api("/api/memories", { method: "DELETE" });
       await refreshMemory();
     } catch (e) {
-      els.chatMsg.textContent = e.message || "Could not clear memory";
+      notifyUser(e.message || "Could not clear memory", { title: "Memory" });
     }
   });
+  bindComposerInset();
+  els.chatPanel?.addEventListener(
+    "scroll",
+    () => {
+      const panel = els.chatPanel;
+      if (!panel) return;
+      const gap = panel.scrollHeight - panel.scrollTop - panel.clientHeight;
+      state.stickToBottom = gap < 120;
+    },
+    { passive: true }
+  );
 }
 
 // Keep the header Voice entry bound to the open chat only (shared chat_id).
@@ -320,9 +342,12 @@ if (typeof document !== "undefined") {
     vl.addEventListener("click", (e) => {
       if (!state.chatId || state.streaming) {
         e.preventDefault();
-        els.chatMsg.textContent = !state.chatId
-          ? "Open or create a chat first, then continue in voice."
-          : "Wait for the reply to finish before switching to voice.";
+        notifyUser(
+          !state.chatId
+            ? "Open or create a chat first, then continue in voice."
+            : "Wait for the reply to finish before switching to voice.",
+          { title: "Voice" }
+        );
       }
     });
   }
@@ -404,23 +429,134 @@ function enqueueSentence(msg) {
 }
 
 
+const WS_ERROR_TITLES = {
+  rate_limited: "Too many messages",
+  llm_down: "Assistant unavailable",
+  turn_failed: "Could not answer",
+  not_found: "Chat not found",
+  input_too_long: "Message too long",
+  blocked: "Message blocked",
+  busy: "Please wait",
+  bad_request: "Invalid request",
+  empty: "Empty message",
+};
+
+let userToastBackdrop = null;
+let userToastDismiss = null;
+
+function detailToText(detail) {
+  if (detail == null) return "";
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item && typeof item === "object") return item.msg || item.message || "";
+        return "";
+      })
+      .filter(Boolean)
+      .join(" ");
+  }
+  if (typeof detail === "object") return detail.msg || detail.message || "";
+  return String(detail);
+}
+
+function formatUserError(err) {
+  const raw = err instanceof Error ? err.message : String(err ?? "");
+  if (!raw || raw === "NETWORK_UNREACHABLE") {
+    return "The server is unreachable. Check that Vocari is running and try again.";
+  }
+  if (/failed to fetch|networkerror|network error|load failed/i.test(raw)) {
+    return "The server is unreachable. Check your connection and try again.";
+  }
+  if (/rate limit reached/i.test(raw)) {
+    return "The AI provider rate limit was reached. Wait a minute and try sending again.";
+  }
+  if (/Groq failed/i.test(raw) && /rate limit/i.test(raw)) {
+    return "The AI provider rate limit was reached. Wait a minute and try sending again.";
+  }
+  if (/Groq failed/i.test(raw) && /Gemini failed/i.test(raw)) {
+    return "The assistant is temporarily unavailable. Try again in a moment.";
+  }
+  if (raw === "Service unavailable" || /login service is unreachable/i.test(raw)) {
+    return "A required service is unavailable. If this persists, restart the Vocari stack.";
+  }
+  return raw;
+}
+
+function dismissUserToast() {
+  userToastBackdrop?.remove();
+  userToastBackdrop = null;
+  userToastDismiss = null;
+  const root = document.getElementById("userToastRoot");
+  if (root) {
+    root.hidden = true;
+    root.innerHTML = "";
+  }
+}
+
+function showUserToast(title, body) {
+  const root = document.getElementById("userToastRoot");
+  if (!root) return;
+  dismissUserToast();
+  const backdrop = document.createElement("button");
+  backdrop.type = "button";
+  backdrop.className = "user-toast-backdrop";
+  backdrop.setAttribute("aria-label", "Dismiss notice");
+  backdrop.addEventListener("click", dismissUserToast);
+  userToastBackdrop = backdrop;
+  document.body.appendChild(backdrop);
+  root.hidden = false;
+  root.innerHTML = `<div class="user-toast" role="alertdialog" aria-labelledby="userToastTitle" aria-describedby="userToastBody">
+    <h2 class="user-toast-title" id="userToastTitle">${escapeHtml(title)}</h2>
+    <p class="user-toast-body" id="userToastBody">${escapeHtml(body)}</p>
+    <div class="user-toast-actions">
+      <button type="button" class="user-toast-dismiss">OK</button>
+    </div>
+  </div>`;
+  const btn = root.querySelector(".user-toast-dismiss");
+  userToastDismiss = btn;
+  btn?.addEventListener("click", dismissUserToast);
+  btn?.focus();
+}
+
+function notifyUser(message, { title = "Notice", popup = true } = {}) {
+  const body = formatUserError(message);
+  if (els.chatMsg) els.chatMsg.textContent = body;
+  if (popup) showUserToast(title, body);
+}
+
+function wsErrorCopy(msg) {
+  const code = msg.code;
+  let body = msg.message || "Something went wrong.";
+  if (code === "rate_limited" && msg.retry_after_s) {
+    body = `${body} Try again in about ${msg.retry_after_s} seconds.`;
+  }
+  return { title: WS_ERROR_TITLES[code] || "Could not complete", body: formatUserError(body) };
+}
+
 async function api(path, opts = {}) {
-  const resp = await fetch(path, {
-    credentials: "same-origin",
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-  });
+  let resp;
+  try {
+    resp = await fetch(path, {
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      ...opts,
+    });
+  } catch {
+    throw new Error("NETWORK_UNREACHABLE");
+  }
   if (resp.status === 401) {
     redirectToLogin();
     throw new Error("Signed out");
   }
   if (resp.status === 503) {
     const body = await resp.json().catch(() => ({}));
-    throw new Error(body.detail || "Service unavailable");
+    throw new Error(detailToText(body.detail) || "Service unavailable");
   }
   if (!resp.ok) {
     const body = await resp.json().catch(() => ({}));
-    throw new Error(body.detail || `Request failed (${resp.status})`);
+    throw new Error(detailToText(body.detail) || body.error || `Request failed (${resp.status})`);
   }
   if (resp.status === 204) return null;
   return resp.json();
@@ -470,6 +606,11 @@ function personaDisplayName(id) {
   return p ? p.name : id || "Assistant";
 }
 
+function personaForMessage(m) {
+  if (m?.persona && VALID_PERSONAS.has(m.persona)) return m.persona;
+  return "general";
+}
+
 function personaLetter(id) {
   const name = personaDisplayName(id);
   return (name.trim().charAt(0) || "V").toUpperCase();
@@ -495,6 +636,47 @@ function formatMsgTime(iso) {
 
 function msgTimeNow() {
   return new Date().toISOString();
+}
+
+function scrollChatToBottom({ behavior = "auto" } = {}) {
+  const panel = els.chatPanel;
+  if (!panel) return;
+  const top = panel.scrollHeight - panel.clientHeight;
+  panel.scrollTo({ top: Math.max(0, top), behavior });
+}
+
+function scheduleScrollChatToBottom({ behavior = "auto" } = {}) {
+  if (scrollChatRaf) cancelAnimationFrame(scrollChatRaf);
+  scrollChatRaf = requestAnimationFrame(() => {
+    scrollChatRaf = 0;
+    scrollChatToBottom({ behavior });
+    if (behavior === "auto") {
+      requestAnimationFrame(() => scrollChatToBottom({ behavior: "auto" }));
+    }
+  });
+}
+
+function bindComposerInset() {
+  const foot = document.querySelector(".composer-foot");
+  const panel = els.chatPanel;
+  if (!foot || !panel) return;
+  const sync = () => {
+    const h = foot.getBoundingClientRect().height;
+    panel.style.setProperty("--composer-inset", `${Math.ceil(h) + 16}px`);
+  };
+  sync();
+  if (typeof ResizeObserver !== "undefined") {
+    new ResizeObserver(sync).observe(foot);
+  }
+  window.addEventListener("resize", sync, { passive: true });
+}
+
+function afterMessageAppended(meta = {}) {
+  if (state.bulkLoadingMessages) return;
+  const behavior = meta.scrollBehavior || (meta.role === "user" ? "auto" : "smooth");
+  if (state.stickToBottom || meta.role === "user") {
+    scheduleScrollChatToBottom({ behavior });
+  }
 }
 
 function addBubble(role, text, model, meta = {}) {
@@ -530,7 +712,7 @@ function addBubble(role, text, model, meta = {}) {
   }
 
   els.messages.appendChild(li);
-  li._scroll.scrollIntoView({ block: "end", behavior: "smooth" });
+  afterMessageAppended({ role });
   updateEmptyHint();
   return li;
 }
@@ -543,7 +725,7 @@ function addBubbleEditorial(role, text, model, meta = {}) {
   const pName = personaDisplayName(personaId).toUpperCase();
 
   if (role === "user") {
-    li.innerHTML = `<section class="grid grid-cols-[minmax(0,700px)_260px] gap-3xl items-start pb-2xl border-b border-rule"><div class="flex flex-col gap-xl"><div class="flex flex-col gap-xs pl-md border-l-2 border-rule"><span class="msg-user-label font-mono text-mono-label uppercase text-muted">YOU${time ? ` · ${time}` : ""}</span><h2 class="msg-user-text font-serif text-question text-ink-text text-balance">${renderMarkdown(text)}</h2></div></div><div aria-hidden="true"></div></section>`;
+    li.innerHTML = `<section class="journal-entry-grid pb-2xl border-b border-rule"><div class="flex flex-col gap-xl"><div class="flex flex-col gap-xs pl-md border-l-2 border-rule"><span class="msg-user-label font-mono text-mono-label uppercase text-muted">YOU${time ? ` · ${time}` : ""}</span><h2 class="msg-user-text font-serif text-question text-ink-text text-balance">${renderMarkdown(text)}</h2></div></div><div aria-hidden="true"></div></section>`;
     li._body = li.querySelector(".msg-user-text");
     li._scroll = li;
   } else {
@@ -556,7 +738,7 @@ function addBubbleEditorial(role, text, model, meta = {}) {
     const marginAside = marginBody
       ? `<aside class="msg-margin flex flex-col gap-lg pt-xl" aria-label="Margin note">${marginBody}</aside>`
       : `<div aria-hidden="true"></div>`;
-    li.innerHTML = `<section class="grid grid-cols-[minmax(0,700px)_260px] gap-3xl items-start pb-2xl border-b border-rule"><div class="flex flex-col gap-md"><div class="msg-assistant-head flex items-center gap-sm pt-xs"><span class="msg-avatar-letter w-6 h-6 rounded-full bg-ink text-ivory font-serif text-xs flex items-center justify-center shrink-0" aria-hidden="true">${personaLetter(personaId)}</span><span class="msg-assistant-label font-mono text-mono-label uppercase text-primary font-medium">${escapeHtml(pName)}${time ? ` · ${time}` : ""}</span></div><div class="msg-body font-sans text-answer-body text-ink-text">${bodyHtml}</div><div class="msg-meta hidden text-sm text-muted"></div></div>${marginAside}</section>`;
+    li.innerHTML = `<section class="journal-entry-grid pb-2xl border-b border-rule"><div class="flex flex-col gap-md"><div class="msg-assistant-head flex items-center gap-sm pt-xs"><span class="msg-avatar-letter w-6 h-6 rounded-full bg-ink text-ivory font-serif text-xs flex items-center justify-center shrink-0" aria-hidden="true">${personaLetter(personaId)}</span><span class="msg-assistant-label font-mono text-mono-label uppercase text-primary font-medium">${escapeHtml(pName)}${time ? ` · ${time}` : ""}</span></div><div class="msg-body font-sans text-answer-body text-ink-text">${bodyHtml}</div><div class="msg-meta hidden text-sm text-muted"></div></div>${marginAside}</section>`;
     li._body = li.querySelector(".msg-body");
     li._meta = li.querySelector(".msg-meta");
     li._scroll = li.querySelector("section");
@@ -567,7 +749,7 @@ function addBubbleEditorial(role, text, model, meta = {}) {
   }
 
   els.messages.appendChild(li);
-  li._scroll?.scrollIntoView({ block: "end", behavior: "smooth" });
+  afterMessageAppended({ role, scrollBehavior: meta.scrollBehavior });
   updateEmptyHint();
   return li;
 }
@@ -579,6 +761,44 @@ function setBusy(streaming) {
   els.sendBtn.disabled = streaming;
   updateEmptyHint();
   updateVoiceLink();
+  if (streaming && state.stickToBottom) scheduleScrollChatToBottom({ behavior: "auto" });
+}
+
+function activeStreamVisible() {
+  if (!state.activeStream) return false;
+  const id = state.activeStream.chatId;
+  if (id == null) return state.chatId == null;
+  return state.chatId === id;
+}
+
+function detachActiveStream({ sendStop = false } = {}) {
+  if (sendStop && state.activeStream && state.ws?.readyState === WebSocket.OPEN) {
+    try {
+      state.ws.send(JSON.stringify({ type: "stop" }));
+    } catch {
+      /* ignore */
+    }
+  }
+  clearSpeechQueue();
+  if (state.streamEl) {
+    state.streamEl.remove();
+    state.streamEl = null;
+  }
+  state.activeStream = null;
+  setBusy(false);
+}
+
+function bindStreamChatId(serverChatId) {
+  if (!state.activeStream || serverChatId == null) return;
+  if (state.activeStream.chatId == null) state.activeStream.chatId = serverChatId;
+}
+
+function wsTargetsActiveStream(msg) {
+  if (!state.activeStream) return false;
+  const cid = msg.chat_id ?? state.activeStream.chatId;
+  if (state.activeStream.chatId != null && cid != null && cid !== state.activeStream.chatId) return false;
+  if (cid != null) bindStreamChatId(cid);
+  return activeStreamVisible();
 }
 
 const STAGE_TEXT = {
@@ -700,7 +920,7 @@ function pollDoc(chatId, docId) {
 async function uploadDoc(file) {
   if (!file) return;
   if (!/\.pdf$/i.test(file.name)) {
-    els.chatMsg.textContent = "Only PDF files are accepted.";
+    notifyUser("Only PDF files are accepted.", { title: "Upload" });
     return;
   }
   els.chatMsg.textContent = "";
@@ -737,7 +957,7 @@ async function uploadDoc(file) {
     if (state.doc.status === "processing") pollDoc(state.chatId, state.doc.id);
   } catch (e) {
     setComposerUploadProgress(-1);
-    els.chatMsg.textContent = e.message;
+    notifyUser(e.message, { title: "Upload failed" });
   } finally {
     els.fileInput.value = "";
   }
@@ -749,7 +969,7 @@ async function removeDoc() {
   try {
     await api(`/api/chats/${state.chatId}/documents/${state.doc.id}`, { method: "DELETE" });
   } catch (e) {
-    els.chatMsg.textContent = e.message;
+    notifyUser(e.message, { title: "Could not remove PDF" });
     return;
   }
   state.doc = null;
@@ -757,7 +977,13 @@ async function removeDoc() {
 }
 
 async function refreshList() {
-  const chats = await api("/api/chats");
+  let chats;
+  try {
+    chats = await api("/api/chats");
+  } catch (e) {
+    notifyUser(e.message, { title: "Could not load chats" });
+    return;
+  }
   els.chatList.innerHTML = "";
   for (const c of chats) {
     const li = document.createElement("li");
@@ -794,17 +1020,56 @@ async function refreshList() {
   }
 }
 
+function syncAgentChromeHeight() {
+  const chrome = document.querySelector(".agent-chrome");
+  if (!chrome) return;
+  const h = Math.ceil(chrome.getBoundingClientRect().height);
+  if (h > 0) document.documentElement.style.setProperty("--agent-chrome-h", `${h}px`);
+}
+
+function closeMobileSidebar() {
+  setMobileSidebarOpen(false);
+}
+
+function setMobileSidebarOpen(open) {
+  if (!els.side) return;
+  const mobile = window.matchMedia("(max-width: 1023px)").matches;
+  if (!mobile) open = false;
+  els.side.classList.toggle("is-open", open);
+  if (els.sidebarBackdrop) {
+    els.sidebarBackdrop.hidden = !open;
+    els.sidebarBackdrop.classList.toggle("is-open", open);
+    els.sidebarBackdrop.setAttribute("aria-hidden", open ? "false" : "true");
+  }
+  document.body.classList.toggle("agent-sidebar-open", open);
+}
+
 async function openChat(id) {
+  detachActiveStream();
   stopPolling();
   state.chatId = id;
-  const detail = await api(`/api/chats/${id}`);
+  closeMobileSidebar();
+  let detail;
+  try {
+    detail = await api(`/api/chats/${id}`);
+  } catch (e) {
+    notifyUser(e.message, { title: "Could not open chat" });
+    return;
+  }
+  if (state.chatId !== id) return;
   if (detail.persona && VALID_PERSONAS.has(detail.persona)) state.chatPersona = detail.persona;
   syncPersonaUi();
   syncChatHeader(detail.title);
   els.messages.innerHTML = "";
+  state.bulkLoadingMessages = true;
+  state.stickToBottom = true;
   for (const m of detail.messages) {
-    addBubble(m.role, m.content, m.model, { created_at: m.created_at, persona: state.chatPersona });
+    const meta = { created_at: m.created_at };
+    if (m.role === "assistant") meta.persona = personaForMessage(m);
+    addBubble(m.role, m.content, m.model, meta);
   }
+  state.bulkLoadingMessages = false;
+  scheduleScrollChatToBottom({ behavior: "auto" });
   updateEmptyHint();
   refreshList();
   loadDoc(id);
@@ -817,7 +1082,9 @@ async function openChat(id) {
 }
 
 function newChat() {
+  detachActiveStream();
   stopPolling();
+  closeMobileSidebar();
   state.chatId = null;
   state.doc = null;
   state.chatPersona = state.preferredPersona || "general";
@@ -848,10 +1115,27 @@ function connectWs() {
   const ws = new WebSocket(`${proto}://${location.host}/ws/chat`);
   state.ws = ws;
   ws.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
+    let msg;
+    try {
+      msg = JSON.parse(ev.data);
+    } catch {
+      setBusy(false);
+      state.activeStream = null;
+      notifyUser("Received an invalid response from the server.", { title: "Connection problem" });
+      return;
+    }
     if (msg.type === "typing") {
-      if (msg.chat_id) {
+      if (!state.activeStream) return;
+      if (msg.chat_id != null && state.activeStream.chatId != null && msg.chat_id !== state.activeStream.chatId) {
+        return;
+      }
+      if (!wsTargetsActiveStream(msg)) return;
+      if (msg.chat_id && state.chatId == null && state.activeStream.chatId == null) {
         state.chatId = msg.chat_id;
+        state.activeStream.chatId = msg.chat_id;
+        refreshList();
+        updateVoiceLink();
+      } else if (msg.chat_id) {
         refreshList();
       }
       clearSpeechQueue();
@@ -862,13 +1146,32 @@ function connectWs() {
       });
       state.streamEl._md = "";
       setBusy(true);
+      scheduleScrollChatToBottom({ behavior: "auto" });
     } else if (msg.type === "token") {
+      if (!wsTargetsActiveStream(msg)) return;
       if (!state.streamEl || !state.streamEl._body) return;
       state.streamEl._md += msg.text;
       state.streamEl._body.innerHTML = renderMarkdown(state.streamEl._md);
+      if (state.stickToBottom) scheduleScrollChatToBottom({ behavior: "auto" });
     } else if (msg.type === "sentence") {
+      if (!wsTargetsActiveStream(msg)) return;
       enqueueSentence(msg);
     } else if (msg.type === "done") {
+      const doneChat = msg.chat_id ?? state.activeStream?.chatId;
+      if (!state.activeStream || (doneChat != null && state.activeStream.chatId != null && doneChat !== state.activeStream.chatId)) {
+        if (msg.chat_id) refreshList();
+        return;
+      }
+      if (!activeStreamVisible()) {
+        if (state.streamEl) {
+          state.streamEl.remove();
+          state.streamEl = null;
+        }
+        state.activeStream = null;
+        setBusy(false);
+        refreshList();
+        return;
+      }
       if (state.streamEl) {
         if (msg.citations && msg.citations.length) {
           const labels = [...new Set(msg.citations.map((c) => pageLabel(c.pages)).filter(Boolean))];
@@ -878,51 +1181,86 @@ function connectWs() {
         if (msg.model) {
           setMessageMeta(state.streamEl, msg.model, msg.route === "rag" ? " · from document" : "");
         }
-        if (msg.chat_id) {
-          state.chatId = msg.chat_id;
-          refreshList();
-        }
-        state.streamEl._scroll?.scrollIntoView({ block: "end" });
+        refreshList();
+        scheduleScrollChatToBottom({ behavior: "auto" });
         state.streamEl = null;
       }
+      state.activeStream = null;
       setBusy(false);
     } else if (msg.type === "stopped") {
+      if (!state.activeStream || (msg.chat_id != null && state.activeStream.chatId != null && msg.chat_id !== state.activeStream.chatId)) {
+        return;
+      }
       clearSpeechQueue();
       if (state.streamEl && !state.streamEl._md) state.streamEl.remove();
       state.streamEl = null;
+      state.activeStream = null;
       setBusy(false);
     } else if (msg.type === "error") {
+      if (state.activeStream && msg.chat_id != null && state.activeStream.chatId != null && msg.chat_id !== state.activeStream.chatId) {
+        return;
+      }
       clearSpeechQueue();
       if (state.streamEl && !state.streamEl._md) {
         state.streamEl.remove();
         state.streamEl = null;
       }
+      state.activeStream = null;
       setBusy(false);
-      els.chatMsg.textContent = msg.message || "Something went wrong";
+      if (activeStreamVisible() || !msg.chat_id) {
+        const copy = wsErrorCopy(msg);
+        notifyUser(copy.body, { title: copy.title });
+      }
     }
   };
-  ws.onclose = () => {
-    clearSpeechQueue();
-    if (state.streamEl && !state.streamEl._md) {
-      state.streamEl.remove();
-      state.streamEl = null;
+  ws.onclose = (ev) => {
+    const hadStream = !!state.activeStream;
+    detachActiveStream();
+    if (hadStream && ev.code !== 1000) {
+      notifyUser("The chat connection closed unexpectedly. Try sending your message again.", {
+        title: "Connection lost",
+      });
     }
-    setBusy(false);
   };
 }
 
 function sendMessage(text) {
   if (!state.ws || state.ws.readyState !== WebSocket.OPEN) connectWs();
-  addBubble("user", text, null, { created_at: msgTimeNow() });
+  state.activeStream = { chatId: state.chatId ?? null };
+  state.stickToBottom = true;
+  addBubble("user", text, null, { created_at: msgTimeNow(), scrollBehavior: "auto" });
+  scheduleScrollChatToBottom({ behavior: "auto" });
   els.chatMsg.textContent = "";
   setBusy(true);
   const payload = { type: "message", text };
   if (state.chatId) payload.chat_id = state.chatId;
   const ws = state.ws;
+  const sendPayload = () => {
+    try {
+      ws.send(JSON.stringify(payload));
+    } catch {
+      setBusy(false);
+      state.activeStream = null;
+      notifyUser("Could not send your message. Check the connection and try again.", {
+        title: "Send failed",
+      });
+    }
+  };
   if (ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify(payload));
+    sendPayload();
   } else {
-    ws.addEventListener("open", () => ws.send(JSON.stringify(payload)), { once: true });
+    const onFail = () => {
+      if (state.activeStream) {
+        setBusy(false);
+        state.activeStream = null;
+        notifyUser("Could not reach the chat server. Is Vocari running?", { title: "Connection failed" });
+      }
+    };
+    ws.addEventListener("open", sendPayload, { once: true });
+    ws.addEventListener("error", onFail, { once: true });
+    ws.addEventListener("close", (ev) => {
+      if (ev.code !== 1000) onFail();
+    }, { once: true });
   }
 }
 
@@ -937,14 +1275,19 @@ function redirectToLogin() {
 
 async function showApp(user) {
   els.layout.hidden = false;
+  syncAgentChromeHeight();
+  requestAnimationFrame(syncAgentChromeHeight);
   els.userLine.textContent = user.email || "";
   els.logoutBtn.hidden = false;
+  const navUser = document.getElementById("siteNavUserLine");
+  if (navUser) navUser.textContent = user.email || "";
+  const navLogout = document.getElementById("siteNavLogout");
+  if (navLogout) navLogout.hidden = false;
   if (els.speakerBtn) els.speakerBtn.hidden = false;
   if (EDITORIAL) {
     initEditorialUser(user);
     bindEditorialUi();
     await loadPersonaCatalog();
-    await refreshMemory();
   }
   loadSpeakerPref();
   connectWs();
@@ -971,7 +1314,7 @@ async function showApp(user) {
       updateEmptyHint();
       updateVoiceLink();
     } catch (e) {
-      els.chatMsg.textContent = e.message || "Could not start chat";
+      notifyUser(e.message || "Could not start chat", { title: "New chat" });
       newChat();
     }
   } else {
@@ -1023,6 +1366,37 @@ els.stopBtn.addEventListener("click", () => {
   clearSpeechQueue();
   if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ type: "stop" }));
 });
+
+if (els.sidebarOpenBtn) {
+  els.sidebarOpenBtn.addEventListener("click", () => setMobileSidebarOpen(true));
+}
+if (els.sidebarCloseBtn) {
+  els.sidebarCloseBtn.addEventListener("click", () => setMobileSidebarOpen(false));
+}
+if (els.sidebarBackdrop) {
+  els.sidebarBackdrop.addEventListener("click", () => setMobileSidebarOpen(false));
+}
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (userToastBackdrop) {
+      dismissUserToast();
+      return;
+    }
+    const siteDrawer = document.getElementById("siteNavDrawer");
+    if (siteDrawer && !siteDrawer.hidden) return;
+    setMobileSidebarOpen(false);
+  }
+});
+window.addEventListener("resize", () => {
+  syncAgentChromeHeight();
+  if (window.matchMedia("(min-width: 1024px)").matches) setMobileSidebarOpen(false);
+});
+if (typeof ResizeObserver !== "undefined") {
+  const chromeEl = document.querySelector(".agent-chrome");
+  if (chromeEl) {
+    new ResizeObserver(() => syncAgentChromeHeight()).observe(chromeEl);
+  }
+}
 
 if (els.speakerBtn) {
   els.speakerBtn.addEventListener("click", () => {

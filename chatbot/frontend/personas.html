@@ -96,19 +96,22 @@
         0 0 14px rgba(14, 31, 28, 0.55);
     }
   </style>
+  <link rel="stylesheet" href="/editorial-responsive.css?v=er-1" />
 </head>
 <body class="bg-paper text-ink-text font-sans antialiased selection:bg-primary/15 selection:text-ink-text">
   <div class="min-h-screen flex flex-col bg-paper">
 
     <!-- 1. Navigation (Reused from About page, Personas active) -->
-    <header class="sticky top-0 z-30 bg-ink text-ivory border-b border-ivory/10">
-      <div class="max-w-[1280px] mx-auto px-3xl py-md flex items-center justify-between gap-xl">
-        <a href="/index.html" class="flex items-baseline gap-sm" aria-label="Vocari home">
+    <header class="sticky top-0 z-40 bg-ink text-ivory border-b border-ivory/10">
+      <div class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl py-md flex items-center justify-between gap-md">
+        <a href="/index.html" class="flex items-baseline gap-sm min-w-0" aria-label="Vocari home">
           <span class="font-serif text-tagline text-ivory tracking-tight">Vocari</span>
-          <span class="font-mono text-mono-label uppercase text-ivory-muted">Journal</span>
+          <span class="font-mono text-mono-label uppercase text-ivory-muted hidden sm:inline">Journal</span>
         </a>
-
-        <nav aria-label="Primary navigation" class="flex items-center gap-xl">
+        <button type="button" id="siteNavToggle" class="site-nav-toggle lg:hidden" aria-expanded="false" aria-controls="siteNavDrawer" aria-label="Open menu">
+          <span class="material-symbols-outlined" aria-hidden="true">menu</span>
+        </button>
+        <nav aria-label="Primary navigation" class="hidden lg:flex items-center gap-xl">
           <a href="/index.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Home</a>
           <a href="/agent.html" class="font-sans text-sm text-ivory/75 hover:text-ivory py-xs border-b-2 border-transparent transition-colors">Agent</a>
           <a href="/personas.html" aria-current="page" class="font-sans text-sm font-medium text-ivory py-xs border-b-2 border-copper">Personas</a>
@@ -120,12 +123,30 @@
           </button>
         </nav>
       </div>
+      <div id="siteNavBackdrop" class="site-nav-backdrop lg:hidden" hidden></div>
+      <aside id="siteNavDrawer" class="site-nav-drawer lg:hidden" hidden aria-label="Mobile navigation">
+        <div class="site-nav-drawer-head">
+          <span class="font-mono text-mono-label uppercase text-ivory-muted">Menu</span>
+          <button type="button" id="siteNavClose" class="site-nav-toggle" aria-label="Close menu">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </div>
+        <a href="/index.html">Home</a>
+        <a href="/agent.html">Agent</a>
+        <a href="/personas.html" aria-current="page">Personas</a>
+        <a href="/about.html">About</a>
+        <span id="siteNavUserLine" class="site-nav-user" aria-live="polite"></span>
+        <button type="button" id="siteNavLogout" class="site-nav-logout" hidden>
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">logout</span>
+          Sign out
+        </button>
+      </aside>
     </header>
 
     <main id="top" class="flex-1">
 
       <!-- 1. Header -->
-      <section class="max-w-[1280px] mx-auto px-4xl pt-3xl pb-2xl border-b border-rule">
+      <section class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-4xl pt-3xl pb-2xl border-b border-rule">
         <div class="max-w-[820px] flex flex-col items-start gap-md">
           <span class="font-mono text-mono-label uppercase text-muted">Personas</span>
 
@@ -142,7 +163,7 @@
       <!-- 2. Four Full-Width Editorial Spreads (Alternating Left and Right) -->
 
       <!-- Spread 1: General (Deep Teal, Monogram Left) -->
-      <section id="general" data-persona-id="general" class="max-w-[1280px] mx-auto px-4xl py-5xl border-b border-rule">
+      <section id="general" data-persona-id="general" class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-4xl py-5xl border-b border-rule">
         <div class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4xl items-center">
           <!-- Voice plate (General) -->
           <div class="persona-voice-plate aspect-square rounded-lg relative overflow-hidden border border-rule text-ivory isolate w-full max-w-[360px]">
@@ -215,7 +236,7 @@
       </section>
 
       <!-- Spread 2: Support (Copper, Monogram Right) -->
-      <section id="support" data-persona-id="support" class="max-w-[1280px] mx-auto px-4xl py-5xl border-b border-rule">
+      <section id="support" data-persona-id="support" class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-4xl py-5xl border-b border-rule">
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4xl items-center">
           <!-- Editorial Copy -->
           <div class="flex flex-col items-start gap-xl max-w-[600px] order-2 lg:order-1">
@@ -288,7 +309,7 @@
       </section>
 
       <!-- Spread 3: Technical (Slate Blue, Monogram Left) -->
-      <section id="technical" data-persona-id="technical" class="max-w-[1280px] mx-auto px-4xl py-5xl border-b border-rule">
+      <section id="technical" data-persona-id="technical" class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-4xl py-5xl border-b border-rule">
         <div class="grid grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)] gap-4xl items-center">
           <!-- Voice plate (Technical) -->
           <div class="persona-voice-plate aspect-square rounded-lg relative overflow-hidden border border-rule text-ivory isolate w-full max-w-[360px]">
@@ -361,7 +382,7 @@
       </section>
 
       <!-- Spread 4: Sales (Muted Plum, Monogram Right) -->
-      <section id="sales" data-persona-id="sales" class="max-w-[1280px] mx-auto px-4xl py-5xl border-b border-rule">
+      <section id="sales" data-persona-id="sales" class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-4xl py-5xl border-b border-rule">
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-4xl items-center">
           <!-- Editorial Copy -->
           <div class="flex flex-col items-start gap-xl max-w-[600px] order-2 lg:order-1">
@@ -434,7 +455,7 @@
       </section>
 
       <!-- 3. Closing Line -->
-      <section class="max-w-[1280px] mx-auto px-4xl py-4xl">
+      <section class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-4xl py-4xl">
         <p class="font-serif text-tagline italic text-muted text-center">
           You can switch persona anytime from the chat header.
         </p>
@@ -444,7 +465,7 @@
 
     <!-- Editorial Footer (Reused from About page) -->
     <footer class="bg-ink text-ivory border-t-2 border-copper">
-      <div class="max-w-[1280px] mx-auto px-3xl pt-4xl pb-2xl flex flex-col gap-4xl">
+      <div class="max-w-[1280px] mx-auto px-md sm:px-xl lg:px-3xl pt-4xl pb-2xl flex flex-col gap-4xl">
 
         <!-- Upper Editorial Grid -->
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] gap-3xl items-start">
@@ -502,6 +523,7 @@
     </footer>
 
   </div>
+  <script src="/editorial-nav.js?v=er-1"></script>
   <script src="/auth.js?v=personas-1"></script>
   <script src="/personas.js?v=personas-2"></script>
 </body></html>

@@ -21,6 +21,8 @@ const els = {
   transcriptScroll: document.getElementById("transcriptScroll"),
   jumpLatestBtn: document.getElementById("jumpLatestBtn"),
   voiceMsg: document.getElementById("voiceMsg"),
+  voiceMsgBar: document.getElementById("voiceMsgBar"),
+  retryMicBtn: document.getElementById("retryMicBtn"),
   voiceStatus: document.getElementById("voiceStatus"),
 };
 
@@ -41,6 +43,8 @@ const state = {
   syncTranscription: false,
   persistKeys: new Set(),
   assistantUiKeys: new Set(),
+  assistantSpeaking: false,
+  micRetryable: false,
 };
 
 function normalizeLoginAppBase(url) {
@@ -100,14 +104,79 @@ function elapsedStamp() {
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 }
 
+function parseApiDate(iso) {
+  if (!iso) return null;
+  let s = String(iso).trim();
+  if (!s) return null;
+  if (!/[zZ]|[+-]\d{2}:?\d{2}$/.test(s)) s = `${s}Z`;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function formatHistoryTime(iso) {
+  const d = parseApiDate(iso);
+  if (!d) return "—";
   try {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return "—";
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
   } catch {
     return "—";
   }
+}
+
+function isMicPermissionError(err) {
+  const name = err?.name || "";
+  const msg = (err?.message || "").toLowerCase();
+  return (
+    name === "NotAllowedError" ||
+    name === "PermissionDeniedError" ||
+    name === "NotFoundError" ||
+    msg.includes("permission") ||
+    msg.includes("not allowed") ||
+    msg.includes("denied")
+  );
+}
+
+function clearVoiceError() {
+  if (els.voiceMsg) els.voiceMsg.textContent = "";
+  if (els.voiceMsgBar) els.voiceMsgBar.hidden = true;
+  if (els.retryMicBtn) els.retryMicBtn.hidden = true;
+  state.micRetryable = false;
+}
+
+function showVoiceError(message, { retryMic = false } = {}) {
+  if (els.voiceMsg) els.voiceMsg.textContent = message;
+  state.micRetryable = retryMic;
+  if (els.voiceMsgBar) els.voiceMsgBar.hidden = !message;
+  if (els.retryMicBtn) els.retryMicBtn.hidden = !retryMic;
+}
+
+function applyIdleCallStatus() {
+  if (!state.inCall) return;
+  if (state.assistantSpeaking) {
+    setCallStatus("Speaking");
+    setCallUiState("speaking");
+    return;
+  }
+  setCallStatus(state.micMuted ? "Muted" : "Listening");
+  setCallUiState(state.micMuted ? "idle" : "listening");
+}
+
+function markAssistantSpeaking() {
+  state.assistantSpeaking = true;
+  setCallStatus("Speaking");
+  setCallUiState("speaking");
+  if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
+}
+
+function scheduleAssistantIdle(ms) {
+  if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
+  const hold = Number.isFinite(ms) ? ms : 1200;
+  state.agentSpeakTimer = setTimeout(() => {
+    if (!state.inCall) return;
+    state.assistantSpeaking = false;
+    state.agentSpeakTimer = null;
+    applyIdleCallStatus();
+  }, hold);
 }
 
 function scrollTranscriptToEnd() {
@@ -226,12 +295,9 @@ function onSyncedTranscript(role, text, { isFinal = false } = {}) {
   scrollTranscriptToEnd();
 
   if (normalized === "assistant") {
-    setCallStatus("Speaking");
-    setCallUiState("speaking");
-    if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
+    markAssistantSpeaking();
   } else {
-    setCallStatus(state.micMuted ? "Muted" : "Listening");
-    setCallUiState("listening");
+    applyIdleCallStatus();
   }
 
   if (isFinal) {
@@ -241,7 +307,9 @@ function onSyncedTranscript(role, text, { isFinal = false } = {}) {
       markPersisted(normalized, content);
       void persistTurn(normalized, content);
     }
-    if (normalized === "assistant") bumpAgentSpeaking();
+    if (normalized === "assistant") {
+      scheduleAssistantIdle(Math.min(10000, 1800 + content.length * 12));
+    }
   }
 }
 
@@ -312,25 +380,11 @@ function upsertLiveTranscript(role, text, { isHistory = false, timeLabel = null 
   scrollTranscriptToEnd();
 
   if (normalized === "user") {
-    setCallStatus(state.micMuted ? "Muted" : "Listening");
-    setCallUiState("listening");
+    applyIdleCallStatus();
   } else {
-    bumpAgentSpeaking();
+    markAssistantSpeaking();
+    scheduleAssistantIdle();
   }
-}
-
-function bumpAgentSpeaking(ms) {
-  if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
-  setCallStatus("Speaking");
-  setCallUiState("speaking");
-  const hold = Number.isFinite(ms) ? ms : Math.min(8000, 1200 + (els.liveCaption?.textContent?.length || 0) * 8);
-  state.agentSpeakTimer = setTimeout(() => {
-    if (state.inCall) {
-      setCallStatus(state.micMuted ? "Muted" : "Listening");
-      setCallUiState("listening");
-    }
-    state.agentSpeakTimer = null;
-  }, hold);
 }
 
 async function persistTurn(role, text) {
@@ -460,11 +514,11 @@ async function loadHeaderAndHistory() {
 async function startCall() {
   if (state.starting || state.inCall) return;
   if (typeof LivekitClient === "undefined") {
-    els.voiceMsg.textContent = "Voice library failed to load. Reload the page.";
+    showVoiceError("Voice library failed to load. Reload the page.");
     return;
   }
   state.starting = true;
-  els.voiceMsg.textContent = "";
+  clearVoiceError();
   setCallStatus("Connecting");
   setCallUiState("connecting");
   setStatus("Getting a room...");
@@ -483,13 +537,29 @@ async function startCall() {
     state.assistantUiKeys = new Set();
     attachSyncedTranscription(livekit);
 
-    livekit.on(LivekitClient.RoomEvent.TrackSubscribed, (track) => {
+    livekit.on(LivekitClient.RoomEvent.TrackSubscribed, (track, publication, participant) => {
       if (track.kind === LivekitClient.Track.Kind.Audio) {
         const el = track.attach();
         el.style.display = "none";
         el.volume = state.speakerOn ? 1 : 0;
         document.body.appendChild(el);
         state.remoteAudio.push(el);
+        if (participant && !participant.isLocal) {
+          markAssistantSpeaking();
+          el.addEventListener("play", () => markAssistantSpeaking());
+          el.addEventListener("pause", () => scheduleAssistantIdle(600));
+          el.addEventListener("ended", () => scheduleAssistantIdle(400));
+        }
+      }
+    });
+    livekit.on(LivekitClient.RoomEvent.ActiveSpeakersChanged, (speakers) => {
+      if (!state.inCall) return;
+      const localId = livekit.localParticipant.identity;
+      const remoteSpeaking = speakers.some((p) => p.identity !== localId);
+      if (remoteSpeaking) {
+        markAssistantSpeaking();
+      } else if (state.assistantSpeaking) {
+        scheduleAssistantIdle(500);
       }
     });
     livekit.on(LivekitClient.RoomEvent.TrackUnsubscribed, (track) => track.detach());
@@ -508,7 +578,16 @@ async function startCall() {
 
     setStatus("Connecting...");
     await livekit.connect(url, token);
-    await livekit.localParticipant.setMicrophoneEnabled(!state.micMuted);
+    try {
+      await livekit.localParticipant.setMicrophoneEnabled(!state.micMuted);
+    } catch (micErr) {
+      if (isMicPermissionError(micErr)) {
+        throw Object.assign(new Error("Microphone access is blocked. Allow the mic in your browser, then try again."), {
+          micBlocked: true,
+        });
+      }
+      throw micErr;
+    }
     setStatus("Joining Vocari...");
     setCallStatus("Joining");
     await api("/api/voice/dispatch", { method: "POST", body: dispatchBody(room) });
@@ -516,16 +595,18 @@ async function startCall() {
     state.startedAt = Date.now();
     setInCallUi(true);
     if (els.muteBtn) els.muteBtn.disabled = false;
-    setCallStatus(state.micMuted ? "Muted" : "Listening");
-    setCallUiState("listening");
+    state.assistantSpeaking = false;
+    applyIdleCallStatus();
     setStatus("Live — speak now.");
     startClock();
   } catch (e) {
-    els.voiceMsg.textContent = e.message;
+    const micBlocked = e.micBlocked || isMicPermissionError(e);
+    showVoiceError(e.message || "Could not start call.", { retryMic: micBlocked });
     setCallStatus("Unavailable");
     setCallUiState("idle");
     setStatus("Could not start call.");
     setInCallUi(false);
+    state.assistantSpeaking = false;
     if (state.room) {
       state.room.disconnect();
       state.room = null;
@@ -539,6 +620,7 @@ function endCall({ navigate = false, status } = {}) {
   stopClock();
   if (state.agentSpeakTimer) clearTimeout(state.agentSpeakTimer);
   state.agentSpeakTimer = null;
+  state.assistantSpeaking = false;
   finalizeLiveEntry();
   if (state.room) {
     state.room.disconnect();
@@ -593,10 +675,22 @@ els.muteBtn?.addEventListener("click", async () => {
   els.muteBtn.setAttribute("aria-pressed", String(state.micMuted));
   if (els.muteIcon) els.muteIcon.textContent = state.micMuted ? "mic_off" : "mic";
   if (els.muteLabel) els.muteLabel.textContent = state.micMuted ? "Unmute" : "Mute";
-  if (state.inCall) {
-    setCallStatus(state.micMuted ? "Muted" : "Listening");
-    setCallUiState(state.micMuted ? "idle" : "listening");
+  applyIdleCallStatus();
+});
+
+els.retryMicBtn?.addEventListener("click", async () => {
+  clearVoiceError();
+  state.micMuted = false;
+  if (els.muteBtn) {
+    els.muteBtn.setAttribute("aria-pressed", "false");
+    if (els.muteIcon) els.muteIcon.textContent = "mic";
+    if (els.muteLabel) els.muteLabel.textContent = "Mute";
   }
+  if (state.room) {
+    state.room.disconnect();
+    state.room = null;
+  }
+  await startCall();
 });
 
 els.endCallBtn?.addEventListener("click", () => endCall({ navigate: true }));

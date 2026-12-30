@@ -1,0 +1,190 @@
+/* Vocari editorial pages — phone/tablet layout only; laptop (lg+) unchanged. */
+body.site-nav-open {
+  overflow: hidden;
+}
+.site-nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  border: 1px solid rgba(237, 232, 220, 0.25);
+  background: transparent;
+  color: #ede8dc;
+  cursor: pointer;
+}
+.site-nav-toggle:focus-visible {
+  outline: 2px solid #d48455;
+  outline-offset: 2px;
+}
+.site-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  border: 0;
+  padding: 0;
+  background: rgba(14, 31, 28, 0.5);
+}
+.site-nav-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  z-index: 60;
+  width: min(300px, 88vw);
+  height: 100%;
+  max-height: 100dvh;
+  padding: 20px 20px max(20px, env(safe-area-inset-bottom));
+  background: #0e1f1c;
+  color: #ede8dc;
+  border-left: 1px solid rgba(237, 232, 220, 0.12);
+  box-shadow: -12px 0 40px rgba(14, 31, 28, 0.35);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+}
+.site-nav-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.site-nav-drawer a,
+.site-nav-drawer button.site-nav-logout {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-family: Inter, sans-serif;
+  font-size: 15px;
+  color: rgba(237, 232, 220, 0.9);
+  text-decoration: none;
+  border: 0;
+  background: transparent;
+  width: 100%;
+  text-align: left;
+  cursor: pointer;
+}
+.site-nav-drawer a[aria-current="page"] {
+  color: #ede8dc;
+  font-weight: 600;
+  background: rgba(237, 232, 220, 0.08);
+}
+.site-nav-drawer a:hover,
+.site-nav-drawer button.site-nav-logout:hover {
+  background: rgba(237, 232, 220, 0.06);
+}
+.site-nav-user {
+  font-size: 12px;
+  color: #a39f93;
+  padding: 8px 12px 4px;
+  word-break: break-word;
+}
+
+/* Agent journal: site menu toggle + drawer (independent of Tailwind load order). */
+@media (max-width: 1023px) {
+  .agent-top-nav .agent-site-nav-toggle {
+    display: inline-flex !important;
+  }
+  .agent-top-nav .agent-nav-links {
+    display: none !important;
+  }
+  .agent-site-nav-drawer:not([hidden]) {
+    display: flex !important;
+  }
+  .agent-site-nav-backdrop:not([hidden]) {
+    display: block !important;
+  }
+}
+@media (min-width: 1024px) {
+  .agent-top-nav .agent-site-nav-toggle {
+    display: none !important;
+  }
+  .agent-top-nav .agent-nav-links {
+    display: flex !important;
+  }
+  .agent-site-nav-backdrop,
+  .agent-site-nav-drawer {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .text-hero-headline {
+    font-size: clamp(2rem, 8.5vw, 3.25rem) !important;
+    line-height: 1.06 !important;
+  }
+  .text-page-headline {
+    font-size: clamp(1.85rem, 7.5vw, 2.75rem) !important;
+    line-height: 1.08 !important;
+  }
+  .text-section-heading {
+    font-size: clamp(1.5rem, 5vw, 2rem) !important;
+  }
+  .text-footer-display {
+    font-size: clamp(3rem, 16vw, 5.5rem) !important;
+    line-height: 0.95 !important;
+  }
+  .text-persona-name {
+    font-size: clamp(1.75rem, 6vw, 2.25rem) !important;
+  }
+  .text-question {
+    font-size: clamp(1.25rem, 4.5vw, 1.5rem) !important;
+  }
+  .text-call-status {
+    font-size: clamp(1.5rem, 6vw, 2rem) !important;
+  }
+  .text-chat-title {
+    font-size: clamp(1.35rem, 5vw, 1.75rem) !important;
+  }
+  .text-monogram-display {
+    font-size: clamp(4.5rem, 22vw, 10.5rem) !important;
+    line-height: 1 !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .voice-shell-grid {
+    grid-template-rows: minmax(0, 1fr) minmax(180px, 38vh);
+    grid-template-columns: 1fr;
+  }
+  .voice-shell-grid > aside {
+    border-left: 0;
+    border-top: 1px solid #27403b;
+    min-height: 0;
+  }
+}
+
+.editorial-journal .msg-body pre,
+.editorial-journal .msg-body code {
+  max-width: 100%;
+  overflow-x: auto;
+  word-break: break-word;
+}
+.editorial-journal .msg-body table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.editorial-journal .msg-body a {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1023px) {
+  .agent-doc-persona #activePersonaName {
+    max-width: 100%;
+  }
+}
+
+@media (pointer: coarse) {
+  .voice-call-controls button,
+  .composer-foot button,
+  .composer-foot a#voiceModeLink {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

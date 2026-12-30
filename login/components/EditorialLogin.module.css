@@ -146,11 +146,22 @@
 .formPanel {
   background: var(--paper);
   min-height: 0;
-  overflow: hidden;
+  overflow-y: auto;
   padding: clamp(16px, 3vh, 48px) clamp(20px, 4vw, 24px);
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+@media (max-width: 480px) {
+  .formPanel {
+    align-items: flex-start;
+    padding-top: 20px;
+  }
+  .formInner {
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 @media (min-width: 1024px) {

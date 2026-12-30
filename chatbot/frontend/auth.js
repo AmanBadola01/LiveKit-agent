@@ -67,10 +67,18 @@ window.VocariAuth = (function () {
       const me = await api("/api/auth/me");
       if (userLine) userLine.textContent = me.user.email || "";
       if (logoutBtn) logoutBtn.hidden = false;
+      const navUser = document.getElementById("siteNavUserLine");
+      if (navUser) navUser.textContent = me.user.email || "";
+      const navLogout = document.getElementById("siteNavLogout");
+      if (navLogout) navLogout.hidden = false;
       return me.user;
     } catch {
       if (userLine) userLine.textContent = "";
       if (logoutBtn) logoutBtn.hidden = true;
+      const navUser = document.getElementById("siteNavUserLine");
+      if (navUser) navUser.textContent = "";
+      const navLogout = document.getElementById("siteNavLogout");
+      if (navLogout) navLogout.hidden = true;
       if (!optional) redirectToLogin();
       return null;
     }
