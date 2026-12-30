@@ -27,6 +27,7 @@ class MessageOut(BaseModel):
     role: str
     content: str
     model: str | None = None
+    persona: str | None = None
     created_at: datetime
 
 
@@ -77,4 +78,25 @@ class VoiceSessionOut(BaseModel):
     duration_s: int
     turns: list[dict]
     usage: dict
+    created_at: datetime
+
+
+class PersonaOut(BaseModel):
+    id: str
+    name: str
+    tagline: str
+
+
+class ChatPersonaUpdate(BaseModel):
+    persona: str
+
+
+class MemoryIn(BaseModel):
+    fact: str
+
+
+class MemoryOut(BaseModel):
+    id: str
+    fact: str
+    source: str | None = None
     created_at: datetime
